@@ -1,0 +1,221 @@
+// src/bitpack.hydro — Bounds-Checked Little-Endian Bitstream Writer & Reader
+// Freestanding, zero OS dependencies, zero heap, zero unaligned UB.
+
+module_version 1, 0, 0
+
+export struct BitWriter
+    buf:      *u8
+    cap:      usize
+    byte_pos: usize
+    bit_pos:  u8
+    overflow: u8
+    _pad:     [6]u8
+end
+
+const assert(sizeof(BitWriter) == 32)
+const assert(offsetof(BitWriter, buf) == 0)
+const assert(offsetof(BitWriter, cap) == 8)
+const assert(offsetof(BitWriter, byte_pos) == 16)
+const assert(offsetof(BitWriter, bit_pos) == 24)
+const assert(offsetof(BitWriter, overflow) == 25)
+
+export struct BitReader
+    buf:      *const u8
+    len:      usize
+    byte_pos: usize
+    bit_pos:  u8
+    overflow: u8
+    _pad:     [6]u8
+end
+
+const assert(sizeof(BitReader) == 32)
+const assert(offsetof(BitReader, buf) == 0)
+const assert(offsetof(BitReader, len) == 8)
+const assert(offsetof(BitReader, byte_pos) == 16)
+const assert(offsetof(BitReader, bit_pos) == 24)
+const assert(offsetof(BitReader, overflow) == 25)
+
+region text
+
+export function bitw_init(w: *BitWriter, buf: *u8, cap: usize)
+    w.buf = buf
+    w.cap = cap
+    w.byte_pos = 0
+    w.bit_pos = 0
+    w.overflow = 0
+end
+
+export function bitw_write_bits(w: *BitWriter, val: u64, nbits: u32): bool
+    if nbits == 0 or nbits > 64 or w.overflow ~= 0 then
+        w.overflow = 1
+        return false
+    end
+    if w.byte_pos >= w.cap then
+        w.overflow = 1
+        return false
+    end
+    local rem_bits: usize = (w.cap - w.byte_pos) * 8 - (w.bit_pos as usize)
+    if (nbits as usize) > rem_bits then
+        w.overflow = 1
+        return false
+    end
+
+    local v: u64 = val
+    local rem: u32 = nbits
+    while rem > 0 do
+        local bp: u32 = w.bit_pos as u32
+        local avail: u32 = 8 - bp
+        local take: u32 = rem
+        if take > avail then
+            take = avail
+        end
+        local mask: u64 = ((1 as u64) << (take as u64)) - 1
+        local chunk: u8 = (v & mask) as u8
+        if bp == 0 then
+            w.buf[w.byte_pos] = chunk
+        else
+            w.buf[w.byte_pos] = w.buf[w.byte_pos] | (chunk << (bp as u8))
+        end
+        v = v >> (take as u64)
+        rem = rem - take
+        bp = bp + take
+        if bp == 8 then
+            w.byte_pos = w.byte_pos + 1
+            w.bit_pos = 0
+        else
+            w.bit_pos = bp as u8
+        end
+    end
+    return true
+end
+
+export function bitw_align_byte(w: *BitWriter): bool
+    if w.overflow ~= 0 then
+        return false
+    end
+    if w.bit_pos ~= 0 then
+        local pad_bits: u32 = 8 - (w.bit_pos as u32)
+        return bitw_write_bits(w, 0, pad_bits)
+    end
+    return true
+end
+
+export function bitw_bytes_written(w: *const BitWriter): usize
+    if w.bit_pos ~= 0 then
+        return w.byte_pos + 1
+    end
+    return w.byte_pos
+end
+
+export function bitw_write_varint(w: *BitWriter, val: u64): bool
+    local v: u64 = val
+    while true do
+        local b: u64 = v & 0x7F
+        v = v >> 7
+        if v ~= 0 then
+            b = b | 0x80
+        end
+        if not bitw_write_bits(w, b, 8) then
+            return false
+        end
+        if v == 0 then
+            return true
+        end
+    end
+    return true
+end
+
+export function bitr_init(r: *BitReader, buf: *const u8, len: usize)
+    r.buf = buf
+    r.len = len
+    r.byte_pos = 0
+    r.bit_pos = 0
+    r.overflow = 0
+end
+
+export function bitr_bits_remaining(r: *const BitReader): usize
+    if r.overflow ~= 0 or r.byte_pos >= r.len then
+        return 0
+    end
+    return (r.len - r.byte_pos) * 8 - (r.bit_pos as usize)
+end
+
+export function bitr_read_bits(r: *BitReader, nbits: u32): (u64, bool)
+    if nbits == 0 or nbits > 64 or r.overflow ~= 0 then
+        r.overflow = 1
+        return 0, false
+    end
+    if r.byte_pos >= r.len then
+        r.overflow = 1
+        return 0, false
+    end
+    local rem_bits: usize = (r.len - r.byte_pos) * 8 - (r.bit_pos as usize)
+    if (nbits as usize) > rem_bits then
+        r.overflow = 1
+        return 0, false
+    end
+
+    local out: u64 = 0
+    local shift: u32 = 0
+    local rem: u32 = nbits
+    while rem > 0 do
+        local bp: u32 = r.bit_pos as u32
+        local avail: u32 = 8 - bp
+        local take: u32 = rem
+        if take > avail then
+            take = avail
+        end
+        local mask: u64 = ((1 as u64) << (take as u64)) - 1
+        local b: u8 = r.buf[r.byte_pos]
+        local chunk: u64 = ((b >> (bp as u8)) as u64) & mask
+        out = out | (chunk << (shift as u64))
+        shift = shift + take
+        rem = rem - take
+        bp = bp + take
+        if bp == 8 then
+            r.byte_pos = r.byte_pos + 1
+            r.bit_pos = 0
+        else
+            r.bit_pos = bp as u8
+        end
+    end
+    return out, true
+end
+
+export function bitr_align_byte(r: *BitReader): bool
+    if r.overflow ~= 0 then
+        return false
+    end
+    if r.bit_pos ~= 0 then
+        local skip_bits: u32 = 8 - (r.bit_pos as u32)
+        local _, ok: bool = bitr_read_bits(r, skip_bits)
+        return ok
+    end
+    return true
+end
+
+export function bitr_read_varint(r: *BitReader): (u64, bool)
+    local result: u64 = 0
+    local shift: u32 = 0
+    local idx: u32 = 0
+    while idx < 10 do
+        local b: u64, ok: bool = bitr_read_bits(r, 8)
+        if not ok then
+            return 0, false
+        end
+        if idx == 9 and b > 1 then
+            r.overflow = 1
+            return 0, false
+        end
+        result = result | ((b & 0x7F) << (shift as u64))
+        if (b & 0x80) == 0 then
+            return result, true
+        end
+        shift = shift + 7
+        idx = idx + 1
+    end
+    r.overflow = 1
+    return 0, false
+end
+
+end

@@ -1,0 +1,218 @@
+// src/pacer.hydro — Westwood+ Congestion Control & Token-Bucket Pacer
+// Freestanding, pure integer math, zero OS dependencies.
+
+module_version 1, 0, 0
+
+export const MWR_PACER_MSS:             u32 = 1200
+export const MWR_PACER_MIN_CWND:        u32 = 4800      // 4 * 1200 B
+export const MWR_PACER_INIT_CWND:       u32 = 12000     // 10 * 1200 B
+export const MWR_PACER_INIT_SSTHRESH:   u32 = 262144    // 256 KiB
+export const MWR_PACER_MIN_RATE_BPS:    u32 = 32768     // 32 KiB/s floor
+export const MWR_PACER_MAX_RATE_BPS:    u32 = 10485760  // 10 MiB/s default cap
+export const MWR_PACER_MIN_RTO_US:      u32 = 200000    // 200 ms floor
+
+// 48 B Westwood+ congestion control & pacing state per session.
+export struct MwrCongestionState
+    cwnd_bytes:      u32   // +0x00..0x03
+    ssthresh_bytes:  u32   // +0x04..0x07
+    inflight_bytes:  u32   // +0x08..0x0B
+    pacing_rate_bps: u32   // +0x0C..0x0F
+    min_rtt_us:      u32   // +0x10..0x13
+    srtt_us:         u32   // +0x14..0x17
+    rttvar_us:       u32   // +0x18..0x1B
+    bwe_bps:         u32   // +0x1C..0x1F
+    next_send_us:    u64   // +0x20..0x27
+    loss_epoch_seq:  u32   // +0x28..0x2B
+    loss_count_win:  u32   // +0x2C..0x2F
+end
+
+const assert(sizeof(MwrCongestionState) == 48)
+const assert(offsetof(MwrCongestionState, cwnd_bytes) == 0)
+const assert(offsetof(MwrCongestionState, ssthresh_bytes) == 4)
+const assert(offsetof(MwrCongestionState, inflight_bytes) == 8)
+const assert(offsetof(MwrCongestionState, pacing_rate_bps) == 12)
+const assert(offsetof(MwrCongestionState, min_rtt_us) == 16)
+const assert(offsetof(MwrCongestionState, srtt_us) == 20)
+const assert(offsetof(MwrCongestionState, rttvar_us) == 24)
+const assert(offsetof(MwrCongestionState, bwe_bps) == 28)
+const assert(offsetof(MwrCongestionState, next_send_us) == 32)
+const assert(offsetof(MwrCongestionState, loss_epoch_seq) == 40)
+const assert(offsetof(MwrCongestionState, loss_count_win) == 44)
+
+region text
+
+export function mwr_pacer_init(st: *MwrCongestionState, now_us: u64, init_rate_bps: u32)
+    local rate: u32 = init_rate_bps
+    if rate < MWR_PACER_MIN_RATE_BPS then
+        rate = MWR_PACER_MIN_RATE_BPS
+    end
+    if rate > MWR_PACER_MAX_RATE_BPS then
+        rate = MWR_PACER_MAX_RATE_BPS
+    end
+    st.cwnd_bytes = MWR_PACER_INIT_CWND
+    st.ssthresh_bytes = MWR_PACER_INIT_SSTHRESH
+    st.inflight_bytes = 0
+    st.pacing_rate_bps = rate
+    st.min_rtt_us = 0
+    st.srtt_us = 0
+    st.rttvar_us = 0
+    st.bwe_bps = rate
+    st.next_send_us = now_us
+    st.loss_epoch_seq = 0
+    st.loss_count_win = 0
+end
+
+export function mwr_pacer_can_send(st: *const MwrCongestionState, now_us: u64, pkt_bytes: u32): bool
+    if now_us < st.next_send_us then
+        return false
+    end
+    local proj: u64 = (st.inflight_bytes as u64) + (pkt_bytes as u64)
+    if proj > (st.cwnd_bytes as u64) then
+        return false
+    end
+    return true
+end
+
+export function mwr_pacer_on_send(st: *MwrCongestionState, now_us: u64, pkt_bytes: u32)
+    local inf: u64 = (st.inflight_bytes as u64) + (pkt_bytes as u64)
+    if inf > 0x7FFFFFFF then
+        inf = 0x7FFFFFFF
+    end
+    st.inflight_bytes = inf as u32
+
+    local rate: u64 = st.pacing_rate_bps as u64
+    if rate < (MWR_PACER_MIN_RATE_BPS as u64) then
+        rate = MWR_PACER_MIN_RATE_BPS as u64
+    end
+    local dur_us: u64 = ((pkt_bytes as u64) * 1000000) / rate
+    local base_us: u64 = now_us
+    if st.next_send_us > base_us then
+        base_us = st.next_send_us
+    end
+    st.next_send_us = base_us + dur_us
+end
+
+export function mwr_pacer_on_ack(st: *MwrCongestionState, acked_bytes: u32, raw_rtt_us: u32, dt_us: u32, tx_delay_us16: u16)
+    if acked_bytes >= st.inflight_bytes then
+        st.inflight_bytes = 0
+    else
+        st.inflight_bytes = st.inflight_bytes - acked_bytes
+    end
+
+    // Adjust RTT by subtracting peer dwell time (16 us units)
+    local dwell_us: u32 = (tx_delay_us16 as u32) * 16
+    local rtt: u32 = 1000
+    if raw_rtt_us > dwell_us then
+        rtt = raw_rtt_us - dwell_us
+        if rtt < 1000 then
+            rtt = 1000
+        end
+    end
+
+    if st.min_rtt_us == 0 or rtt < st.min_rtt_us then
+        st.min_rtt_us = rtt
+    end
+
+    // RFC 6298 SRTT / RTTVAR
+    if st.srtt_us == 0 then
+        st.srtt_us = rtt
+        st.rttvar_us = rtt >> 1
+    else
+        local diff: u32 = 0
+        if st.srtt_us >= rtt then
+            diff = st.srtt_us - rtt
+        else
+            diff = rtt - st.srtt_us
+        end
+        st.rttvar_us = (((st.rttvar_us as u64) * 3 + (diff as u64)) >> 2) as u32
+        st.srtt_us = (((st.srtt_us as u64) * 7 + (rtt as u64)) >> 3) as u32
+    end
+
+    // Westwood+ low-pass filtered bandwidth estimate
+    local dt: u64 = dt_us as u64
+    if dt < 1000 then
+        dt = 1000
+    end
+    local sample_bps: u64 = ((acked_bytes as u64) * 1000000) / dt
+    if sample_bps > (MWR_PACER_MAX_RATE_BPS as u64) then
+        sample_bps = MWR_PACER_MAX_RATE_BPS as u64
+    end
+    if st.bwe_bps == 0 then
+        st.bwe_bps = sample_bps as u32
+    else
+        st.bwe_bps = (((st.bwe_bps as u64) * 7 + sample_bps) >> 3) as u32
+    end
+
+    // Pacing rate = clamp(bwe * 1.15, MIN, MAX)
+    local pace: u64 = ((st.bwe_bps as u64) * 115) / 100
+    if pace < (MWR_PACER_MIN_RATE_BPS as u64) then
+        pace = MWR_PACER_MIN_RATE_BPS as u64
+    end
+    if pace > (MWR_PACER_MAX_RATE_BPS as u64) then
+        pace = MWR_PACER_MAX_RATE_BPS as u64
+    end
+    st.pacing_rate_bps = pace as u32
+
+    // Congestion window growth (slow start vs congestion avoidance)
+    if st.cwnd_bytes < st.ssthresh_bytes then
+        local nw: u64 = (st.cwnd_bytes as u64) + (acked_bytes as u64)
+        if nw > 0x3FFFFFFF then
+            nw = 0x3FFFFFFF
+        end
+        st.cwnd_bytes = nw as u32
+    else
+        local denom: u64 = st.cwnd_bytes as u64
+        if denom == 0 then
+            denom = MWR_PACER_MIN_CWND as u64
+        end
+        local inc: u64 = ((acked_bytes as u64) * (MWR_PACER_MSS as u64)) / denom
+        if inc == 0 then
+            inc = 1
+        end
+        local nw: u64 = (st.cwnd_bytes as u64) + inc
+        if nw > 0x3FFFFFFF then
+            nw = 0x3FFFFFFF
+        end
+        st.cwnd_bytes = nw as u32
+    end
+end
+
+export function mwr_pacer_on_loss(st: *MwrCongestionState, pkt_seq: u32, lost_bytes: u32)
+    if lost_bytes >= st.inflight_bytes then
+        st.inflight_bytes = 0
+    else
+        st.inflight_bytes = st.inflight_bytes - lost_bytes
+    end
+    st.loss_count_win = st.loss_count_win + 1
+
+    // Only react once per loss recovery epoch
+    if st.loss_epoch_seq == 0 or pkt_seq > st.loss_epoch_seq then
+        st.loss_epoch_seq = pkt_seq
+        local rtt_use: u64 = st.min_rtt_us as u64
+        if rtt_use == 0 then
+            rtt_use = 50000
+        end
+        local bdp: u64 = ((st.bwe_bps as u64) * rtt_use) / 1000000
+        if bdp < (MWR_PACER_MIN_CWND as u64) then
+            bdp = MWR_PACER_MIN_CWND as u64
+        end
+        if bdp > 0x3FFFFFFF then
+            bdp = 0x3FFFFFFF
+        end
+        st.ssthresh_bytes = bdp as u32
+        st.cwnd_bytes = st.ssthresh_bytes
+    end
+end
+
+export function mwr_pacer_rto_us(st: *const MwrCongestionState): u32
+    local rto: u64 = (st.srtt_us as u64) + 4 * (st.rttvar_us as u64)
+    if rto < (MWR_PACER_MIN_RTO_US as u64) then
+        rto = MWR_PACER_MIN_RTO_US as u64
+    end
+    if rto > 0x7FFFFFFF then
+        rto = 0x7FFFFFFF
+    end
+    return rto as u32
+end
+
+end

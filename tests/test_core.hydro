@@ -1,0 +1,1049 @@
+// tests/test_core.hydro — Complete Multiwire (MWR1) Verification Suite
+// All 8 end-to-end tests compiled to portable dual-arch Sapphire assembly.
+
+module_version 1, 0, 0
+
+import "std/mem.asm" as smem
+import "std/crypto/x25519.asm" as x25519
+import "std/crypto/noise.asm" as noise
+import "std/compress/zstd.asm" as zstd
+import "multiwire/transport.asm" as trp
+import "multiwire/channels.asm" as chn
+import "multiwire/pacer.asm" as pcr
+import "multiwire/bitpack.asm" as bpk
+
+// Caller-owned test arena in BSS (256 KiB):
+//   [0 .. 167936)      : codec scratch (164 KiB, covers ZSTD_ENC 165008 B)
+//   [167936 .. 176128) : general work buffers (8 KiB)
+//   [176128 .. 184320) : reassembly & bulk buffers (8 KiB)
+export const TEST_ARENA_BYTES: usize = 262144
+
+region text
+
+function fill_pattern(buf: *u8, len: usize, seed: u8)
+    local i: usize = 0
+    while i < len do
+        buf[i] = ((i * 31 + (seed as usize) * 17 + (i >> 3)) & 0xFF) as u8
+        i = i + 1
+    end
+end
+
+function fill_compressible(buf: *u8, len: usize, seed: u8)
+    local i: usize = 0
+    while i < len do
+        local m: usize = i & 63
+        if m < 62 then
+            buf[i] = ((seed as usize + m) & 0xFF) as u8
+        else
+            buf[i] = (((i >> 6) + m + (seed as usize)) & 0xFF) as u8
+        end
+        i = i + 1
+    end
+end
+
+// Helper: establishes an active Noise_IK client/server session pair (used by tests 3, 4, 5, 6).
+function setup_ik_sessions(cli: *trp.MwrSession, srv: *trp.MwrSession, now_ms: u64): i32
+    local c_spriv: [32]u8
+    local c_epriv: [32]u8
+    local s_spriv: [32]u8
+    local s_epriv: [32]u8
+    local s_spub:  [32]u8
+    fill_pattern(&c_spriv[0], 32, 1)
+    fill_pattern(&c_epriv[0], 32, 2)
+    fill_pattern(&s_spriv[0], 32, 3)
+    fill_pattern(&s_epriv[0], 32, 4)
+    local okp: bool = x25519.pubkey(&s_spub[0], &s_spriv[0] as *const u8)
+    if not okp then
+        return 10
+    end
+
+    local c_ns: noise.NoiseState
+    local s_ns: noise.NoiseState
+    if trp.mwr_hs_init(&c_ns, noise.NOISE_PAT_IK, noise.NOISE_INITIATOR, &c_spriv[0] as *const u8, &c_epriv[0] as *const u8, &s_spub[0] as *const u8) ~= trp.MWR_OK then
+        return 11
+    end
+    if trp.mwr_hs_init(&s_ns, noise.NOISE_PAT_IK, noise.NOISE_RESPONDER, &s_spriv[0] as *const u8, &s_epriv[0] as *const u8, 0 as *const u8) ~= trp.MWR_OK then
+        return 12
+    end
+
+    local msg1: [256]u8
+    local msg2: [256]u8
+    local pl_out: [64]u8
+    local m1_len: usize, rc1: i32 = trp.mwr_hs_write(&c_ns, 0 as *const u8, 0, &msg1[0], 256)
+    if rc1 ~= trp.MWR_OK then
+        return 13
+    end
+    local r1_len: usize, rc2: i32 = trp.mwr_hs_read(&s_ns, &msg1[0] as *const u8, m1_len, &pl_out[0], 64)
+    if rc2 ~= trp.MWR_OK or r1_len ~= 0 then
+        return 14
+    end
+    local m2_len: usize, rc3: i32 = trp.mwr_hs_write(&s_ns, 0 as *const u8, 0, &msg2[0], 256)
+    if rc3 ~= trp.MWR_OK then
+        return 15
+    end
+    local r2_len: usize, rc4: i32 = trp.mwr_hs_read(&c_ns, &msg2[0] as *const u8, m2_len, &pl_out[0], 64)
+    if rc4 ~= trp.MWR_OK or r2_len ~= 0 then
+        return 16
+    end
+    if trp.mwr_hs_finish(&c_ns, cli, 0x12345678, now_ms) ~= trp.MWR_OK then
+        return 17
+    end
+    if trp.mwr_hs_finish(&s_ns, srv, 0x12345678, now_ms) ~= trp.MWR_OK then
+        return 18
+    end
+    return 0
+end
+
+// Test 1: Noise_IK Handshake + Anti-Amplification Cookie (<256 B reject, 64 B retry) + AEAD Handover Ticket
+export function test_1_noise_ik_cookie_ticket(arena: *u8): i32
+    local c_spriv: [32]u8
+    local c_spub:  [32]u8
+    local c_epriv: [32]u8
+    local s_spriv: [32]u8
+    local s_spub:  [32]u8
+    local s_epriv: [32]u8
+    local ck_key:  [32]u8
+    local tk_key:  [32]u8
+    local tk_n12:  [12]u8
+
+    fill_pattern(&c_spriv[0], 32, 11)
+    fill_pattern(&c_epriv[0], 32, 12)
+    fill_pattern(&s_spriv[0], 32, 13)
+    fill_pattern(&s_epriv[0], 32, 14)
+    fill_pattern(&ck_key[0], 32, 15)
+    fill_pattern(&tk_key[0], 32, 16)
+    fill_pattern(&tk_n12[0], 12, 17)
+
+    local ok1: bool = x25519.pubkey(&c_spub[0], &c_spriv[0] as *const u8)
+    local ok2: bool = x25519.pubkey(&s_spub[0], &s_spriv[0] as *const u8)
+    if not ok1 or not ok2 then
+        return 1
+    end
+
+    // Seal a 64 B opaque handover ticket
+    local tk_plain: [64]u8
+    local tk_sealed: [128]u8
+    local tk_open: [64]u8
+    fill_pattern(&tk_plain[0], 64, 21)
+
+    local tp: trp.MwrTicketParams
+    tp.key32 = &tk_key[0] as *const u8
+    tp.nonce12 = &tk_n12[0] as *const u8
+    tp.src = &tk_plain[0] as *const u8
+    tp.src_len = 64
+    tp.dst = &tk_sealed[0]
+    tp.dst_cap = 128
+    tp.key_id = 7
+    tp.expires_delta_s = 30
+    tp.flags = 3
+
+    local tk_len: usize, tk_rc: i32 = trp.mwr_ticket_seal(&tp)
+    if tk_rc ~= trp.MWR_OK or tk_len ~= 112 then
+        return 2
+    end
+
+    // Tampered ticket must fail with MWR_ERR_AUTH
+    tk_sealed[40] = tk_sealed[40] ^ 0x01
+    local out_thdr: trp.MwrTicketHdr
+    local _, bad_rc: i32 = trp.mwr_ticket_open(&tk_key[0] as *const u8, &tk_sealed[0] as *const u8, tk_len, &tk_open[0], 64, &out_thdr)
+    if bad_rc ~= trp.MWR_ERR_AUTH then
+        return 3
+    end
+    tk_sealed[40] = tk_sealed[40] ^ 0x01
+
+    // Client initializes Noise_IK and writes msg1 containing sealed ticket
+    local c_ns: noise.NoiseState
+    if trp.mwr_hs_init(&c_ns, noise.NOISE_PAT_IK, noise.NOISE_INITIATOR, &c_spriv[0] as *const u8, &c_epriv[0] as *const u8, &s_spub[0] as *const u8) ~= trp.MWR_OK then
+        return 4
+    end
+    local msg1: *u8 = (arena as usize + 167936) as *u8
+    local m1_len: usize, m1_rc: i32 = trp.mwr_hs_write(&c_ns, &tk_sealed[0] as *const u8, tk_len, msg1, 512)
+    if m1_rc ~= trp.MWR_OK then
+        return 5
+    end
+
+    local peer: trp.MwrPeerAddr
+    fill_pattern(&peer.ip16[0], 16, 33)
+    peer.port = 9001
+
+    // 1a. Unpadded INIT (< 256 B) must be silently rejected with MWR_ERR_TOO_SHORT!
+    local short_pkt: *u8 = (arena as usize + 168448) as *u8
+    local _p: *u8 = smem.zero(short_pkt, 200)
+    if trp.mwr_cookie_verify_init(short_pkt as *const u8, 200, &peer, &ck_key[0] as *const u8, 1000, 1) ~= trp.MWR_ERR_TOO_SHORT then
+        return 6
+    end
+
+    // 1b. Padded INIT (>= 256 B) without cookie -> MWR_ERR_COOKIE
+    local init_pkt: *u8 = (arena as usize + 168960) as *u8
+    local ip_len: usize, ip_rc: i32 = trp.mwr_build_init_pkt(trp.MWR_PKT_INIT_IK, 0 as *const trp.MwrRetryCookie, msg1 as *const u8, m1_len, init_pkt, 1200)
+    if ip_rc ~= trp.MWR_OK or ip_len < trp.MWR_MIN_INIT_BYTES then
+        return 7
+    end
+    if trp.mwr_cookie_verify_init(init_pkt as *const u8, ip_len, &peer, &ck_key[0] as *const u8, 1000, 1) ~= trp.MWR_ERR_COOKIE then
+        return 8
+    end
+
+    // 1c. Server mints 64 B RETRY_COOKIE (0.25x amplification cap)
+    local retry_pkt: [64]u8
+    local cli_epub: *const u8 = (init_pkt as usize + trp.MWR_CLEARTEXT_HDR_SIZE) as *const u8
+    if trp.mwr_cookie_mint(&ck_key[0] as *const u8, 1, 1000, &peer, cli_epub, &retry_pkt[0]) ~= trp.MWR_OK then
+        return 9
+    end
+
+    // Client extracts 48 B MwrRetryCookie and sends padded INIT_IK with cookie
+    local ck_copy: trp.MwrRetryCookie
+    _p = smem.copy(&ck_copy as *u8, &retry_pkt[16] as *const u8, trp.MWR_RETRY_COOKIE_SIZE)
+    local ip2_len: usize, ip2_rc: i32 = trp.mwr_build_init_pkt(trp.MWR_PKT_INIT_IK, &ck_copy, msg1 as *const u8, m1_len, init_pkt, 1200)
+    if ip2_rc ~= trp.MWR_OK or ip2_len < trp.MWR_MIN_INIT_BYTES then
+        return 10
+    end
+
+    // Server verifies cookie (accepts bucket 1000 when current bucket is 1001 too!)
+    if trp.mwr_cookie_verify_init(init_pkt as *const u8, ip2_len, &peer, &ck_key[0] as *const u8, 1001, 1) ~= trp.MWR_OK then
+        return 11
+    end
+    // Stale bucket (1002 vs 1000) must be rejected
+    if trp.mwr_cookie_verify_init(init_pkt as *const u8, ip2_len, &peer, &ck_key[0] as *const u8, 1002, 1) ~= trp.MWR_ERR_COOKIE then
+        return 12
+    end
+
+    // Server runs Noise_IK responder, extracts & verifies ticket + remote static key
+    local s_ns: noise.NoiseState
+    if trp.mwr_hs_init(&s_ns, noise.NOISE_PAT_IK, noise.NOISE_RESPONDER, &s_spriv[0] as *const u8, &s_epriv[0] as *const u8, 0 as *const u8) ~= trp.MWR_OK then
+        return 13
+    end
+    local wire_msg1: *const u8 = (init_pkt as usize + trp.MWR_CLEARTEXT_HDR_SIZE + trp.MWR_RETRY_COOKIE_SIZE) as *const u8
+    local rx_tk: [128]u8
+    local rx_tk_len: usize, r1_rc: i32 = trp.mwr_hs_read(&s_ns, wire_msg1, m1_len, &rx_tk[0], 128)
+    if r1_rc ~= trp.MWR_OK or rx_tk_len ~= tk_len then
+        return 14
+    end
+
+    // Open ticket and verify payload + metadata
+    local dec_len: usize, dec_rc: i32 = trp.mwr_ticket_open(&tk_key[0] as *const u8, &rx_tk[0] as *const u8, rx_tk_len, &tk_open[0], 64, &out_thdr)
+    if dec_rc ~= trp.MWR_OK or dec_len ~= 64 or out_thdr.key_id ~= 7 or out_thdr.flags ~= 3 then
+        return 15
+    end
+    if not smem.eq(&tk_open[0] as *const u8, &tk_plain[0] as *const u8, 64) then
+        return 16
+    end
+
+    // Verify client remote static pubkey
+    local rs_got: [32]u8
+    if not trp.mwr_hs_remote_static(&s_ns, &rs_got[0]) then
+        return 17
+    end
+    if not smem.eq(&rs_got[0] as *const u8, &c_spub[0] as *const u8, 32) then
+        return 18
+    end
+
+    // Server sends RESP_IK (msg2), both split into MwrSession
+    local msg2: [128]u8
+    local ready_pl: [8]u8
+    fill_pattern(&ready_pl[0], 8, 99)
+    local m2_len: usize, m2_rc: i32 = trp.mwr_hs_write(&s_ns, &ready_pl[0] as *const u8, 8, &msg2[0], 128)
+    if m2_rc ~= trp.MWR_OK then
+        return 19
+    end
+    local c_ready: [16]u8
+    local cr_len: usize, cr_rc: i32 = trp.mwr_hs_read(&c_ns, &msg2[0] as *const u8, m2_len, &c_ready[0], 16)
+    if cr_rc ~= trp.MWR_OK or cr_len ~= 8 then
+        return 20
+    end
+    if not smem.eq(&c_ready[0] as *const u8, &ready_pl[0] as *const u8, 8) then
+        return 21
+    end
+
+    local cli_s: trp.MwrSession
+    local srv_s: trp.MwrSession
+    if trp.mwr_hs_finish(&c_ns, &cli_s, 42, 1000) ~= trp.MWR_OK then
+        return 22
+    end
+    if trp.mwr_hs_finish(&s_ns, &srv_s, 42, 1000) ~= trp.MWR_OK then
+        return 23
+    end
+    if not smem.eq(&cli_s.tx_key[0] as *const u8, &srv_s.rx_key[0] as *const u8, 32) then
+        return 24
+    end
+    if not smem.eq(&cli_s.rx_key[0] as *const u8, &srv_s.tx_key[0] as *const u8, 32) then
+        return 25
+    end
+    return 0
+end
+
+// Test 2: Noise_XX 3-Message Mutual Discovery Handshake + Cookie
+export function test_2_noise_xx(arena: *u8): i32
+    local c_spriv: [32]u8
+    local c_spub:  [32]u8
+    local c_epriv: [32]u8
+    local s_spriv: [32]u8
+    local s_spub:  [32]u8
+    local s_epriv: [32]u8
+    local ck_key:  [32]u8
+
+    fill_pattern(&c_spriv[0], 32, 41)
+    fill_pattern(&c_epriv[0], 32, 42)
+    fill_pattern(&s_spriv[0], 32, 43)
+    fill_pattern(&s_epriv[0], 32, 44)
+    fill_pattern(&ck_key[0], 32, 45)
+
+    local ok1: bool = x25519.pubkey(&c_spub[0], &c_spriv[0] as *const u8)
+    local ok2: bool = x25519.pubkey(&s_spub[0], &s_spriv[0] as *const u8)
+    if not ok1 or not ok2 then
+        return 1
+    end
+
+    local c_ns: noise.NoiseState
+    local s_ns: noise.NoiseState
+    if trp.mwr_hs_init(&c_ns, noise.NOISE_PAT_XX, noise.NOISE_INITIATOR, &c_spriv[0] as *const u8, &c_epriv[0] as *const u8, 0 as *const u8) ~= trp.MWR_OK then
+        return 2
+    end
+    if trp.mwr_hs_init(&s_ns, noise.NOISE_PAT_XX, noise.NOISE_RESPONDER, &s_spriv[0] as *const u8, &s_epriv[0] as *const u8, 0 as *const u8) ~= trp.MWR_OK then
+        return 3
+    end
+
+    // msg1 (C -> S) with padded INIT_XX + cookie round-trip
+    local m1: [128]u8
+    local m1_len: usize, rc1: i32 = trp.mwr_hs_write(&c_ns, 0 as *const u8, 0, &m1[0], 128)
+    if rc1 ~= trp.MWR_OK then
+        return 4
+    end
+
+    local peer: trp.MwrPeerAddr
+    fill_pattern(&peer.ip16[0], 16, 46)
+    peer.port = 7777
+    local init_pkt: *u8 = (arena as usize + 167936) as *u8
+    local retry_pkt: [64]u8
+    if trp.mwr_cookie_mint(&ck_key[0] as *const u8, 0, 500, &peer, &m1[0] as *const u8, &retry_pkt[0]) ~= trp.MWR_OK then
+        return 5
+    end
+    local ck: trp.MwrRetryCookie
+    local _p: *u8 = smem.copy(&ck as *u8, &retry_pkt[16] as *const u8, trp.MWR_RETRY_COOKIE_SIZE)
+    local ip_len: usize, ip_rc: i32 = trp.mwr_build_init_pkt(trp.MWR_PKT_INIT_XX, &ck, &m1[0] as *const u8, m1_len, init_pkt, 1200)
+    if ip_rc ~= trp.MWR_OK or ip_len ~= 256 then
+        return 6
+    end
+    if trp.mwr_cookie_verify_init(init_pkt as *const u8, ip_len, &peer, &ck_key[0] as *const u8, 500, 0) ~= trp.MWR_OK then
+        return 7
+    end
+
+    local pl: [32]u8
+    local _, r1_rc: i32 = trp.mwr_hs_read(&s_ns, (init_pkt as usize + 64) as *const u8, m1_len, &pl[0], 32)
+    if r1_rc ~= trp.MWR_OK then
+        return 8
+    end
+
+    // msg2 (S -> C)
+    local m2: [160]u8
+    local m2_len: usize, rc2: i32 = trp.mwr_hs_write(&s_ns, 0 as *const u8, 0, &m2[0], 160)
+    if rc2 ~= trp.MWR_OK then
+        return 9
+    end
+    local _, r2_rc: i32 = trp.mwr_hs_read(&c_ns, &m2[0] as *const u8, m2_len, &pl[0], 32)
+    if r2_rc ~= trp.MWR_OK then
+        return 10
+    end
+
+    // msg3 (C -> S)
+    local m3: [160]u8
+    local m3_len: usize, rc3: i32 = trp.mwr_hs_write(&c_ns, 0 as *const u8, 0, &m3[0], 160)
+    if rc3 ~= trp.MWR_OK then
+        return 11
+    end
+    local _, r3_rc: i32 = trp.mwr_hs_read(&s_ns, &m3[0] as *const u8, m3_len, &pl[0], 32)
+    if r3_rc ~= trp.MWR_OK then
+        return 12
+    end
+
+    // Verify mutual static key authentication
+    local got_s: [32]u8
+    local got_c: [32]u8
+    if not trp.mwr_hs_remote_static(&c_ns, &got_s[0]) or not smem.eq(&got_s[0] as *const u8, &s_spub[0] as *const u8, 32) then
+        return 13
+    end
+    if not trp.mwr_hs_remote_static(&s_ns, &got_c[0]) or not smem.eq(&got_c[0] as *const u8, &c_spub[0] as *const u8, 32) then
+        return 14
+    end
+
+    local cli_s: trp.MwrSession
+    local srv_s: trp.MwrSession
+    if trp.mwr_hs_finish(&c_ns, &cli_s, 99, 2000) ~= trp.MWR_OK or trp.mwr_hs_finish(&s_ns, &srv_s, 99, 2000) ~= trp.MWR_OK then
+        return 15
+    end
+    if not smem.eq(&cli_s.tx_key[0] as *const u8, &srv_s.rx_key[0] as *const u8, 32) then
+        return 16
+    end
+    return 0
+end
+
+// Test 3: Replay Window Boundary Vectors (delta=0, 255, 256, shift=300) + Tamper Anti-Poisoning
+export function test_3_replay_window(arena: *u8): i32
+    local win: trp.MwrReplayWindow
+    trp.mwr_replay_init(&win)
+
+    if not trp.mwr_replay_check(&win, false, 100) then
+        return 1
+    end
+    trp.mwr_replay_commit(&win, false, 100)
+    // delta == 0 -> reject
+    if trp.mwr_replay_check(&win, true, 100) then
+        return 2
+    end
+
+    // shift == 255 (highest = 355): 100 is at delta=255 (reject), 101 at delta=254 (accept), 99 at delta=256 (reject)
+    if not trp.mwr_replay_check(&win, true, 355) then
+        return 3
+    end
+    trp.mwr_replay_commit(&win, true, 355)
+    if trp.mwr_replay_check(&win, true, 100) then
+        return 4
+    end
+    if not trp.mwr_replay_check(&win, true, 101) then
+        return 5
+    end
+    if trp.mwr_replay_check(&win, true, 99) then
+        return 6
+    end
+    trp.mwr_replay_commit(&win, true, 101)
+    if trp.mwr_replay_check(&win, true, 101) then
+        return 7
+    end
+
+    // shift == 300 (>= 256): highest = 655
+    trp.mwr_replay_commit(&win, true, 655)
+    if trp.mwr_replay_check(&win, true, 655) then
+        return 8
+    end
+    if not trp.mwr_replay_check(&win, true, 654) then
+        return 9
+    end
+    if trp.mwr_replay_check(&win, true, 355) then
+        return 10
+    end
+
+    // Live datagram test: tampered AAD / tag must NOT poison replay window
+    local cli: trp.MwrSession
+    local srv: trp.MwrSession
+    if setup_ik_sessions(&cli, &srv, 5000) ~= 0 then
+        return 11
+    end
+
+    local pt: [32]u8
+    local wire: *u8 = (arena as usize + 167936) as *u8
+    local out_pt: [64]u8
+    fill_pattern(&pt[0], 32, 77)
+
+    local io_s: trp.MwrPacketIo
+    local _p: *u8 = smem.zero(&io_s as *u8, sizeof(trp.MwrPacketIo))
+    io_s.src = &pt[0] as *const u8
+    io_s.src_len = 32
+    io_s.dst = wire
+    io_s.dst_cap = 1200
+    io_s.now_ms = 5000
+    io_s.pkt_type = trp.MWR_PKT_DATA
+    io_s.codec = trp.MWR_CODEC_RAW
+    if trp.mwr_seal_packet(&cli, &io_s) ~= trp.MWR_OK then
+        return 12
+    end
+    local wlen: usize = io_s.out_len as usize
+
+    // Tamper tag byte -> MWR_ERR_AUTH, replay window untouched
+    wire[wlen - 1] = wire[wlen - 1] ^ 0x80
+    local io_r: trp.MwrPacketIo
+    _p = smem.zero(&io_r as *u8, sizeof(trp.MwrPacketIo))
+    io_r.src = wire as *const u8
+    io_r.src_len = wlen
+    io_r.dst = &out_pt[0]
+    io_r.dst_cap = 64
+    io_r.now_ms = 5010
+    if trp.mwr_open_packet(&srv, &io_r) ~= trp.MWR_ERR_AUTH then
+        return 13
+    end
+    wire[wlen - 1] = wire[wlen - 1] ^ 0x80
+
+    // Tamper AAD (pkt_type byte at +5) -> MWR_ERR_AUTH, replay window still untouched
+    wire[5] = trp.MWR_PKT_KEEPALIVE
+    if trp.mwr_open_packet(&srv, &io_r) ~= trp.MWR_ERR_AUTH then
+        return 14
+    end
+    wire[5] = trp.MWR_PKT_DATA
+
+    // Untampered packet MUST still succeed!
+    if trp.mwr_open_packet(&srv, &io_r) ~= trp.MWR_OK then
+        return 15
+    end
+    if io_r.out_len ~= 32 or not smem.eq(&out_pt[0] as *const u8, &pt[0] as *const u8, 32) then
+        return 16
+    end
+
+    // Duplicate of same packet MUST now be rejected pre-AEAD with MWR_ERR_REPLAY
+    if trp.mwr_open_packet(&srv, &io_r) ~= trp.MWR_ERR_REPLAY then
+        return 17
+    end
+    return 0
+end
+
+// Test 4: Live Key-Phase Ratchet under Out-of-Order Delivery + 5000 ms Grace Scrub
+export function test_4_rekey_grace(arena: *u8): i32
+    local cli: trp.MwrSession
+    local srv: trp.MwrSession
+    if setup_ik_sessions(&cli, &srv, 10000) ~= 0 then
+        return 1
+    end
+
+    local pt_a: [24]u8
+    local pt_b: [24]u8
+    local pt_c: [24]u8
+    fill_pattern(&pt_a[0], 24, 1)
+    fill_pattern(&pt_b[0], 24, 2)
+    fill_pattern(&pt_c[0], 24, 3)
+
+    local wire_a: *u8 = (arena as usize + 167936) as *u8
+    local wire_b: *u8 = (arena as usize + 169216) as *u8
+    local wire_c: *u8 = (arena as usize + 170496) as *u8
+    local out_pt: [64]u8
+
+    // Seal A (nonce 1, phase 0) and B (nonce 2, phase 0)
+    local io: trp.MwrPacketIo
+    local _p: *u8 = smem.zero(&io as *u8, sizeof(trp.MwrPacketIo))
+    io.src = &pt_a[0] as *const u8
+    io.src_len = 24
+    io.dst = wire_a
+    io.dst_cap = 1200
+    io.now_ms = 10000
+    io.pkt_type = trp.MWR_PKT_DATA
+    io.codec = trp.MWR_CODEC_RAW
+    if trp.mwr_seal_packet(&cli, &io) ~= trp.MWR_OK or io.out_nonce ~= 1 then
+        return 2
+    end
+    local len_a: usize = io.out_len as usize
+
+    io.src = &pt_b[0] as *const u8
+    io.dst = wire_b
+    if trp.mwr_seal_packet(&cli, &io) ~= trp.MWR_OK or io.out_nonce ~= 2 then
+        return 3
+    end
+    local len_b: usize = io.out_len as usize
+
+    // Ratchet client TX key phase 0 -> 1; tx_nonce MUST remain monotonic (3, NOT 0!)
+    if trp.mwr_rekey_tx(&cli, 10000) ~= trp.MWR_OK then
+        return 4
+    end
+    if cli.tx_key_phase ~= 1 or cli.tx_nonce ~= 3 then
+        return 5
+    end
+
+    // Seal C (nonce 3, phase 1)
+    io.src = &pt_c[0] as *const u8
+    io.dst = wire_c
+    if trp.mwr_seal_packet(&cli, &io) ~= trp.MWR_OK or io.out_nonce ~= 3 then
+        return 6
+    end
+    local len_c: usize = io.out_len as usize
+
+    // Out-of-order: Server receives C (phase 1) FIRST at t = 10000 ms -> promotes rx_key
+    _p = smem.zero(&io as *u8, sizeof(trp.MwrPacketIo))
+    io.src = wire_c as *const u8
+    io.src_len = len_c
+    io.dst = &out_pt[0]
+    io.dst_cap = 64
+    io.now_ms = 10000
+    if trp.mwr_open_packet(&srv, &io) ~= trp.MWR_OK then
+        return 7
+    end
+    if srv.rx_key_phase ~= 1 or srv.has_rx_prev ~= 1 or not smem.eq(&out_pt[0] as *const u8, &pt_c[0] as *const u8, 24) then
+        return 8
+    end
+
+    // Late packet A (phase 0) arrives at t = 15000 ms (within 5000 ms grace) -> ACCEPTED via rx_key_prev!
+    io.src = wire_a as *const u8
+    io.src_len = len_a
+    io.now_ms = 15000
+    if trp.mwr_open_packet(&srv, &io) ~= trp.MWR_OK then
+        return 9
+    end
+    if not smem.eq(&out_pt[0] as *const u8, &pt_a[0] as *const u8, 24) then
+        return 10
+    end
+
+    // Late packet B (phase 0) arrives at t = 15001 ms (past 5000 ms grace) -> rx_key_prev SCRUBBED & REJECTED!
+    io.src = wire_b as *const u8
+    io.src_len = len_b
+    io.now_ms = 15001
+    if trp.mwr_open_packet(&srv, &io) ~= trp.MWR_ERR_AUTH then
+        return 11
+    end
+    if srv.has_rx_prev ~= 0 then
+        return 12
+    end
+    // Verify all 32 bytes of rx_key_prev were zero-scrubbed
+    local z: usize = 0
+    while z < 32 do
+        if srv.rx_key_prev[z] ~= 0 then
+            return 13
+        end
+        z = z + 1
+    end
+    return 0
+end
+
+// Test 5: RAW / LZ4 / ZSTD Datagram Round-Trips + > 1200 B MTU Rejection
+export function test_5_codecs_mtu(arena: *u8): i32
+    local cli: trp.MwrSession
+    local srv: trp.MwrSession
+    if setup_ik_sessions(&cli, &srv, 20000) ~= 0 then
+        return 1
+    end
+
+    local scratch: *u8 = arena
+    local pt_buf:  *u8 = (arena as usize + 167936) as *u8
+    local wire:    *u8 = (arena as usize + 172032) as *u8
+    local dec_buf: *u8 = (arena as usize + 176128) as *u8
+
+    // 5a. RAW (128 B)
+    fill_pattern(pt_buf, 128, 5)
+    local io: trp.MwrPacketIo
+    local _p: *u8 = smem.zero(&io as *u8, sizeof(trp.MwrPacketIo))
+    io.src = pt_buf as *const u8
+    io.src_len = 128
+    io.dst = wire
+    io.dst_cap = 1200
+    io.now_ms = 20000
+    io.pkt_type = trp.MWR_PKT_DATA
+    io.codec = trp.MWR_CODEC_RAW
+    if trp.mwr_seal_packet(&cli, &io) ~= trp.MWR_OK or io.out_len ~= 168 then
+        return 2
+    end
+    local wlen: usize = io.out_len as usize
+    io.src = wire as *const u8
+    io.src_len = wlen
+    io.dst = dec_buf
+    io.dst_cap = 4096
+    if trp.mwr_open_packet(&srv, &io) ~= trp.MWR_OK or io.out_len ~= 128 or io.codec ~= trp.MWR_CODEC_RAW then
+        return 3
+    end
+    if not smem.eq(dec_buf as *const u8, pt_buf as *const u8, 128) then
+        return 4
+    end
+
+    // 5b. LZ4 (2048 B compressible -> fits inside <= 1200 B MTU!)
+    fill_compressible(pt_buf, 2048, 6)
+    _p = smem.zero(&io as *u8, sizeof(trp.MwrPacketIo))
+    io.src = pt_buf as *const u8
+    io.src_len = 2048
+    io.dst = wire
+    io.dst_cap = 1200
+    io.scratch = scratch
+    io.scratch_len = trp.MWR_SCRATCH_LZ4_MIN
+    io.now_ms = 20010
+    io.pkt_type = trp.MWR_PKT_DATA
+    io.codec = trp.MWR_CODEC_LZ4
+    if trp.mwr_seal_packet(&cli, &io) ~= trp.MWR_OK or (io.out_len as usize) > trp.MWR_SAFE_MTU then
+        return 5
+    end
+    wlen = io.out_len as usize
+    io.src = wire as *const u8
+    io.src_len = wlen
+    io.dst = dec_buf
+    io.dst_cap = 4096
+    if trp.mwr_open_packet(&srv, &io) ~= trp.MWR_OK or io.out_len ~= 2048 or io.codec ~= trp.MWR_CODEC_LZ4 then
+        return 6
+    end
+    if not smem.eq(dec_buf as *const u8, pt_buf as *const u8, 2048) then
+        return 7
+    end
+
+    // 5c. ZSTD (3072 B compressible -> fits inside <= 1200 B MTU!)
+    fill_compressible(pt_buf, 3072, 7)
+    _p = smem.zero(&io as *u8, sizeof(trp.MwrPacketIo))
+    io.src = pt_buf as *const u8
+    io.src_len = 3072
+    io.dst = wire
+    io.dst_cap = 1200
+    io.scratch = scratch
+    io.scratch_len = trp.MWR_SCRATCH_ZSTD_ENC_MIN
+    io.now_ms = 20020
+    io.pkt_type = trp.MWR_PKT_DATA
+    io.codec = trp.MWR_CODEC_ZSTD
+    if trp.mwr_seal_packet(&cli, &io) ~= trp.MWR_OK or (io.out_len as usize) > trp.MWR_SAFE_MTU then
+        return 8
+    end
+    wlen = io.out_len as usize
+    io.src = wire as *const u8
+    io.src_len = wlen
+    io.dst = dec_buf
+    io.dst_cap = 4096
+    if trp.mwr_open_packet(&srv, &io) ~= trp.MWR_OK or io.out_len ~= 3072 or io.codec ~= trp.MWR_CODEC_ZSTD then
+        return 9
+    end
+    if not smem.eq(dec_buf as *const u8, pt_buf as *const u8, 3072) then
+        return 10
+    end
+
+    // 5d. > 1200 B MTU rejection (1161 B RAW -> 24 + 1161 + 16 = 1201 B)
+    _p = smem.zero(&io as *u8, sizeof(trp.MwrPacketIo))
+    io.src = pt_buf as *const u8
+    io.src_len = 1161
+    io.dst = wire
+    io.dst_cap = 1200
+    io.now_ms = 20030
+    io.pkt_type = trp.MWR_PKT_DATA
+    io.codec = trp.MWR_CODEC_RAW
+    if trp.mwr_seal_packet(&cli, &io) ~= trp.MWR_ERR_MTU then
+        return 11
+    end
+    // Open > 1200 B wire datagram -> MWR_ERR_MTU
+    io.src = wire as *const u8
+    io.src_len = 1201
+    io.dst = dec_buf
+    io.dst_cap = 4096
+    if trp.mwr_open_packet(&srv, &io) ~= trp.MWR_ERR_MTU then
+        return 12
+    end
+    return 0
+end
+
+// Test 6: Zero-HOL Proof — Drop Ch 5 ZSTD Bulk Fragment #2 while Ch 0 & Ch 2 Deliver Immediately,
+// then Retransmit Fragment #2 via SACK and Verify Exact ZSTD Decompression!
+export function test_6_zero_hol_zstd(arena: *u8): i32
+    local zstd_scratch: *u8 = arena
+    local raw_bulk:     *u8 = (arena as usize + 167936) as *u8 // 4 KiB
+    local comp_bulk:    *u8 = (arena as usize + 172032) as *u8 // 4 KiB
+    local reasm_buf:    *u8 = (arena as usize + 176128) as *u8 // 4 KiB
+    local final_bulk:   *u8 = (arena as usize + 180224) as *u8 // 4 KiB
+    local batch_buf:    *u8 = (arena as usize + 184320) as *u8 // 2 KiB
+
+    // Build 2048 B pseudo-random-ish bulk payload so ZSTD frame is >= 400 B (splits into >= 4 x 128 B frags!)
+    local i: usize = 0
+    while i < 2048 do
+        if (i & 3) == 0 then
+            raw_bulk[i] = ((i * 73 + 19) & 0xFF) as u8
+        else
+            raw_bulk[i] = (((i * 13) ^ (i >> 2)) & 0xFF) as u8
+        end
+        i = i + 1
+    end
+
+    local comp_len: usize, zrc: i64 = zstd.compress(raw_bulk as *const u8, 2048, comp_bulk, 4096, zstd_scratch)
+    if zrc ~= 0 or comp_len < 385 then
+        return 1
+    end
+
+    local chunk: usize = 128
+    local frag_count: u16 = chn.mwr_frag_calc_count(comp_len, chunk)
+    if frag_count < 4 then
+        return 2
+    end
+
+    // Receiver state: Ch 0 unrel-seq, Ch 2 reliable SACK, Ch 5 reliable SACK + FragReasm
+    local ch0_high: u16 = 0
+    local ch0_has:  u8 = 0
+    local ch2_sack: chn.MwrSackWindow
+    local ch5_sack: chn.MwrSackWindow
+    chn.mwr_sack_init(&ch2_sack)
+    chn.mwr_sack_init(&ch5_sack)
+
+    local reasm: chn.MwrFragReasm
+    chn.mwr_frag_reasm_init(&reasm, reasm_buf, 4096)
+
+    // Pack batch 1: Ch 5 frag #0 (seq 1), Ch 5 frag #1 (seq 2), SKIP frag #2 (seq 3 = DROPPED!),
+    // Ch 0 frame (seq 10), Ch 2 frame (seq 1), and remaining Ch 5 frags #3..frag_count-1 (seq 4..frag_count)
+    local bhdr: chn.MwrBatchHdr
+    local _p: *u8 = smem.zero(&bhdr as *u8, sizeof(chn.MwrBatchHdr))
+    bhdr.server_tick = 100
+
+    local bw: chn.MwrBatchWriter
+    if chn.mwr_batch_begin(&bw, batch_buf, 2048, &bhdr) ~= chn.MWR_CH_OK then
+        return 3
+    end
+
+    local fpre: chn.MwrFragPrefix
+    fpre.msg_id = 55
+    fpre.frag_count = frag_count
+    fpre.total_bytes = comp_len as u32
+
+    local ch0_pl: [8]u8
+    local ch2_pl: [12]u8
+    fill_pattern(&ch0_pl[0], 8, 81)
+    fill_pattern(&ch2_pl[0], 12, 82)
+
+    local fi: u16 = 0
+    while fi < frag_count do
+        if fi ~= 2 then
+            local off: usize = (fi as usize) * chunk
+            local flen: usize = comp_len - off
+            if flen > chunk then
+                flen = chunk
+            end
+            local fh: chn.MwrChannelFrameHdr
+            fh.channel_id = 5
+            fh.frame_flags = chn.MWR_FF_IS_FRAGMENT | chn.MWR_FF_ZSTD_BULK
+            if fi == 0 then
+                fh.frame_flags = fh.frame_flags | chn.MWR_FF_FRAG_FIRST
+            end
+            if fi + 1 == frag_count then
+                fh.frame_flags = fh.frame_flags | chn.MWR_FF_FRAG_LAST
+            end
+            fh.opcode = 0x0501
+            fh.chan_seq = 1 + fi
+            fh.body_len = 0
+            if chn.mwr_batch_add_frag_frame(&bw, &fh, &fpre, (comp_bulk as usize + off) as *const u8, flen as u16) ~= chn.MWR_CH_OK then
+                return 4
+            end
+        else
+            // While Ch 5 frag #2 is dropped, interleave Ch 0 and Ch 2 frames!
+            local fh0: chn.MwrChannelFrameHdr
+            fh0.channel_id = 0
+            fh0.frame_flags = 0
+            fh0.opcode = 0x0001
+            fh0.chan_seq = 10
+            fh0.body_len = 8
+            if chn.mwr_batch_add_frame(&bw, &fh0, &ch0_pl[0] as *const u8) ~= chn.MWR_CH_OK then
+                return 5
+            end
+            local fh2: chn.MwrChannelFrameHdr
+            fh2.channel_id = 2
+            fh2.frame_flags = 0
+            fh2.opcode = 0x0201
+            fh2.chan_seq = 1
+            fh2.body_len = 12
+            if chn.mwr_batch_add_frame(&bw, &fh2, &ch2_pl[0] as *const u8) ~= chn.MWR_CH_OK then
+                return 6
+            end
+        end
+        fi = fi + 1
+    end
+
+    local blen: usize = chn.mwr_batch_finish(&bw)
+
+    // Unpack batch 1 on receiver
+    local br: chn.MwrBatchReader
+    local rx_bhdr: chn.MwrBatchHdr
+    if chn.mwr_batch_open(&br, batch_buf as *const u8, blen, &rx_bhdr) ~= chn.MWR_CH_OK then
+        return 7
+    end
+
+    local ch0_delivered: u32 = 0
+    local ch2_delivered: u32 = 0
+    local ch5_complete:  u32 = 0
+
+    while true do
+        local rfh: chn.MwrChannelFrameHdr
+        local bptr: u64 = 0
+        local nrc: i32 = chn.mwr_batch_next_frame(&br, &rfh, &bptr)
+        if nrc < 0 then
+            return 8
+        end
+        if nrc == 0 then
+            break
+        end
+        if rfh.channel_id == 0 then
+            if chn.mwr_unrel_seq_accept(&ch0_high, &ch0_has, rfh.chan_seq) then
+                if rfh.body_len == 8 and smem.eq(bptr as *const u8, &ch0_pl[0] as *const u8, 8) then
+                    ch0_delivered = ch0_delivered + 1
+                end
+            end
+        elseif rfh.channel_id == 2 then
+            if chn.mwr_sack_on_rx(&ch2_sack, rfh.chan_seq) == 1 then
+                if rfh.body_len == 12 and smem.eq(bptr as *const u8, &ch2_pl[0] as *const u8, 12) then
+                    ch2_delivered = ch2_delivered + 1
+                end
+            end
+        elseif rfh.channel_id == 5 then
+            local s_rc: i32 = chn.mwr_sack_on_rx(&ch5_sack, rfh.chan_seq)
+            if s_rc ~= 1 then
+                return 9
+            end
+            local f_rc: i32 = chn.mwr_frag_reasm_feed(&reasm, &rfh, bptr as *const u8)
+            if f_rc < 0 then
+                return 10
+            end
+            if f_rc == 1 then
+                ch5_complete = 1
+            end
+        end
+    end
+
+    // Prove Zero-HOL: Ch 0 and Ch 2 delivered IMMEDIATELY while Ch 5 is still awaiting frag #2!
+    if ch0_delivered ~= 1 or ch2_delivered ~= 1 or ch5_complete ~= 0 then
+        return 11
+    end
+    // Stale Ch 0 seq (9 < 10) must be dropped cleanly
+    if chn.mwr_unrel_seq_accept(&ch0_high, &ch0_has, 9) then
+        return 12
+    end
+
+    // Receiver builds SACK ACK block for Ch 5 and packs it into an ACK batch
+    local ack_blk: chn.MwrChannelAckBlock
+    chn.mwr_sack_make_block(&ch5_sack, 5, &ack_blk)
+    if ack_blk.cum_ack_seq ~= 2 then
+        return 13
+    end
+
+    local ack_bw: chn.MwrBatchWriter
+    if chn.mwr_batch_begin(&ack_bw, batch_buf, 256, &bhdr) ~= chn.MWR_CH_OK then
+        return 14
+    end
+    if chn.mwr_batch_add_ack_block(&ack_bw, &ack_blk) ~= chn.MWR_CH_OK then
+        return 15
+    end
+    local ack_len: usize = chn.mwr_batch_finish(&ack_bw)
+
+    // Sender unpacks ACK block and discovers exact missing seq == 3 (frag #2)!
+    local ack_br: chn.MwrBatchReader
+    if chn.mwr_batch_open(&ack_br, batch_buf as *const u8, ack_len, &rx_bhdr) ~= chn.MWR_CH_OK then
+        return 16
+    end
+    local got_blk: chn.MwrChannelAckBlock
+    if chn.mwr_batch_next_ack_block(&ack_br, &got_blk) ~= 1 then
+        return 17
+    end
+    local missing: [8]u16
+    local nmiss: usize = chn.mwr_sack_find_missing(&got_blk, frag_count, &missing[0], 8)
+    if nmiss ~= 1 or missing[0] ~= 3 then
+        return 18
+    end
+
+    // Sender retransmits ONLY frag #2 (seq 3)
+    local off2: usize = 2 * chunk
+    local fh_rtx: chn.MwrChannelFrameHdr
+    fh_rtx.channel_id = 5
+    fh_rtx.frame_flags = chn.MWR_FF_IS_FRAGMENT | chn.MWR_FF_ZSTD_BULK
+    fh_rtx.opcode = 0x0501
+    fh_rtx.chan_seq = 3
+    fh_rtx.body_len = chunk as u16
+
+    if chn.mwr_sack_on_rx(&ch5_sack, 3) ~= 1 or ch5_sack.cum_ack ~= frag_count or ch5_sack.sack_mask ~= 0 then
+        return 19
+    end
+    if chn.mwr_frag_reasm_feed(&reasm, &fh_rtx, (comp_bulk as usize + off2) as *const u8) ~= 1 then
+        return 20
+    end
+    if reasm.is_zstd ~= 1 or (reasm.total_bytes as usize) ~= comp_len then
+        return 21
+    end
+
+    // Decompress reassembled ZSTD bulk message and verify exact 2048 B equality!
+    local dec_len: usize, drc: i64 = zstd.decompress(reasm_buf as *const u8, comp_len, final_bulk, 4096, zstd_scratch)
+    if drc ~= 0 or dec_len ~= 2048 then
+        return 22
+    end
+    if not smem.eq(final_bulk as *const u8, raw_bulk as *const u8, 2048) then
+        return 23
+    end
+    return 0
+end
+
+// Test 7: Westwood+ Pacer ACK & Loss Step Test
+export function test_7_pacer(arena: *u8): i32
+    local _unused: *u8 = arena
+    local st: pcr.MwrCongestionState
+    pcr.mwr_pacer_init(&st, 1000000, 100000)
+
+    if not pcr.mwr_pacer_can_send(&st, 1000000, 1200) then
+        return 1
+    end
+    pcr.mwr_pacer_on_send(&st, 1000000, 1200)
+    if st.inflight_bytes ~= 1200 then
+        return 2
+    end
+    // Must pace: 1200 B at 100,000 B/s = 12,000 us -> next_send_us = 1012000
+    if pcr.mwr_pacer_can_send(&st, 1005000, 1200) then
+        return 3
+    end
+    if not pcr.mwr_pacer_can_send(&st, 1012000, 1200) then
+        return 4
+    end
+
+    // ACK with raw_rtt=41600 us and dwell=100*16=1600 us -> adjusted rtt=40000 us
+    local old_cwnd: u32 = st.cwnd_bytes
+    pcr.mwr_pacer_on_ack(&st, 1200, 41600, 10000, 100)
+    if st.inflight_bytes ~= 0 or st.min_rtt_us ~= 40000 or st.srtt_us ~= 40000 then
+        return 5
+    end
+    if st.cwnd_bytes <= old_cwnd or st.bwe_bps == 0 then
+        return 6
+    end
+    local rto: u32 = pcr.mwr_pacer_rto_us(&st)
+    if rto < pcr.MWR_PACER_MIN_RTO_US then
+        return 7
+    end
+
+    // Simulate loss on pkt_seq 50 -> Westwood+ BDP target (>= 4800 B)
+    pcr.mwr_pacer_on_send(&st, 1020000, 2400)
+    pcr.mwr_pacer_on_loss(&st, 50, 1200)
+    if st.loss_count_win ~= 1 or st.cwnd_bytes < pcr.MWR_PACER_MIN_CWND or st.cwnd_bytes ~= st.ssthresh_bytes then
+        return 8
+    end
+    // Duplicate loss in same epoch (seq 49 <= 50) must NOT double-reduce cwnd
+    local cwnd_after: u32 = st.cwnd_bytes
+    pcr.mwr_pacer_on_loss(&st, 49, 1200)
+    if st.cwnd_bytes ~= cwnd_after or st.loss_count_win ~= 2 then
+        return 9
+    end
+    return 0
+end
+
+// Test 8: BitWriter / BitReader Fuzz-Edge Round-Trip (1, 7, 13, 32, 64 bits + varints + bounds exhaustion)
+export function test_8_bitpack(arena: *u8): i32
+    local _unused: *u8 = arena
+    local buf: [64]u8
+    local w: bpk.BitWriter
+    bpk.bitw_init(&w, &buf[0], 64)
+
+    if not bpk.bitw_write_bits(&w, 1, 1) then return 1 end
+    if not bpk.bitw_write_bits(&w, 0x5A, 7) then return 2 end
+    if not bpk.bitw_write_bits(&w, 0x1ABC, 13) then return 3 end
+    if not bpk.bitw_write_bits(&w, 0xCAFEBABE, 32) then return 4 end
+    if not bpk.bitw_write_bits(&w, 0xDEADBEEF12345678, 64) then return 5 end
+    if not bpk.bitw_align_byte(&w) then return 6 end
+    if not bpk.bitw_write_varint(&w, 0) then return 7 end
+    if not bpk.bitw_write_varint(&w, 127) then return 8 end
+    if not bpk.bitw_write_varint(&w, 128) then return 9 end
+    if not bpk.bitw_write_varint(&w, 16384) then return 10 end
+    if not bpk.bitw_write_varint(&w, 0xFFFFFFFFFFFFFFFF) then return 11 end
+
+    local nbytes: usize = bpk.bitw_bytes_written(&w)
+    if nbytes == 0 or nbytes > 64 then
+        return 12
+    end
+
+    local r: bpk.BitReader
+    bpk.bitr_init(&r, &buf[0] as *const u8, nbytes)
+    local v1: u64, ok1: bool = bpk.bitr_read_bits(&r, 1)
+    if not ok1 or v1 ~= 1 then return 13 end
+    local v7: u64, ok7: bool = bpk.bitr_read_bits(&r, 7)
+    if not ok7 or v7 ~= 0x5A then return 14 end
+    local v13: u64, ok13: bool = bpk.bitr_read_bits(&r, 13)
+    if not ok13 or v13 ~= 0x1ABC then return 15 end
+    local v32: u64, ok32: bool = bpk.bitr_read_bits(&r, 32)
+    if not ok32 or v32 ~= 0xCAFEBABE then return 16 end
+    local v64: u64, ok64: bool = bpk.bitr_read_bits(&r, 64)
+    if not ok64 or v64 ~= 0xDEADBEEF12345678 then return 17 end
+    if not bpk.bitr_align_byte(&r) then return 18 end
+
+    local vi0: u64, o0: bool = bpk.bitr_read_varint(&r)
+    local vi1: u64, o1: bool = bpk.bitr_read_varint(&r)
+    local vi2: u64, o2: bool = bpk.bitr_read_varint(&r)
+    local vi3: u64, o3: bool = bpk.bitr_read_varint(&r)
+    local vi4: u64, o4: bool = bpk.bitr_read_varint(&r)
+    if not o0 or vi0 ~= 0 then return 19 end
+    if not o1 or vi1 ~= 127 then return 20 end
+    if not o2 or vi2 ~= 128 then return 21 end
+    if not o3 or vi3 ~= 16384 then return 22 end
+    if not o4 or vi4 ~= 0xFFFFFFFFFFFFFFFF then return 23 end
+
+    // Bounds exhaustion checks
+    if bpk.bitr_bits_remaining(&r) ~= 0 then return 24 end
+    local _, eof_ok: bool = bpk.bitr_read_bits(&r, 1)
+    if eof_ok or r.overflow ~= 1 then return 25 end
+
+    local tiny: [2]u8
+    bpk.bitw_init(&w, &tiny[0], 2)
+    if not bpk.bitw_write_bits(&w, 0xFFFF, 16) then return 26 end
+    if bpk.bitw_write_bits(&w, 1, 1) or w.overflow ~= 1 then return 27 end
+
+    return 0
+end
+
+end

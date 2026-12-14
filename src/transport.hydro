@@ -1,0 +1,975 @@
+// src/transport.hydro — Multiwire (MWR1) Freestanding Encrypted UDP Transport
+// Stateless BLAKE3 anti-amplification cookies, Noise_IK/XX handshake wrappers,
+// generic AEAD handover tickets, per-datagram ChaCha20-Poly1305 AEAD,
+// 256-bit sliding replay window, directional BLAKE3 key ratcheting, and RAW/LZ4/ZSTD codecs.
+// Zero OS syscalls, zero heap, zero globals.
+
+module_version 1, 0, 0
+
+import "std/mem.asm" as smem
+import "std/crypto/blake3.asm" as blake3
+import "std/crypto/chacha20_poly1305.asm" as aead
+import "std/crypto/noise.asm" as noise
+import "std/compress/lz4.asm" as lz4
+import "std/compress/zstd.asm" as zstd
+
+// ---- Wire Constants & MTU Budget ----
+export const MWR_MAGIC:                u32   = 0x3152574D // "MWR1" LE
+export const MWR_TICKET_MAGIC:         u32   = 0x544B574D // "MWKT" LE
+export const MWR_VERSION:              u8    = 1
+export const MWR_SAFE_MTU:             usize = 1200
+export const MWR_TAG_SIZE:             usize = 16
+export const MWR_CLEARTEXT_HDR_SIZE:   usize = 16
+export const MWR_RETRY_COOKIE_SIZE:    usize = 48
+export const MWR_RETRY_PKT_SIZE:       usize = 64
+export const MWR_DATA_HDR_SIZE:        usize = 24
+export const MWR_TICKET_HDR_SIZE:      usize = 32
+export const MWR_MAX_CIPHER_PAYLOAD:   usize = 1160       // 1200 - 24 - 16
+export const MWR_MAX_UNCOMP_PAYLOAD:   usize = 4096
+export const MWR_MIN_INIT_BYTES:       usize = 256        // Hard 64/256 = 0.25x anti-amplification cap
+export const MWR_REKEY_MAX_PKTS:       u64   = 1073741824 // 1 << 30
+export const MWR_REKEY_MAX_MS:         u64   = 900000     // 15 minutes
+export const MWR_REKEY_GRACE_MS:       u64   = 5000       // 5 s rx_key_prev grace window
+export const MWR_MAX_NONCE:            u64   = 0xFFFFFFFFFFFFFFFE
+
+// Caller scratch size minimums for mwr_seal_packet / mwr_open_packet
+export const MWR_SCRATCH_RAW_MIN:      usize = 0
+export const MWR_SCRATCH_LZ4_MIN:      usize = 5264       // 1168 + 4096
+export const MWR_SCRATCH_ZSTD_DEC_MIN: usize = 148624     // 1168 + 147456
+export const MWR_SCRATCH_ZSTD_ENC_MIN: usize = 165008     // 1168 + 163840
+
+// Cleartext handshake packet types (MwrCleartextHdr.pkt_type)
+export const MWR_PKT_INIT_IK:          u8 = 0x01
+export const MWR_PKT_INIT_XX:          u8 = 0x02
+export const MWR_PKT_RETRY_COOKIE:     u8 = 0x03
+export const MWR_PKT_RESP_IK:          u8 = 0x04
+export const MWR_PKT_RESP_XX:          u8 = 0x05
+export const MWR_PKT_FIN_XX:           u8 = 0x06
+
+// Encrypted post-handshake packet types (MwrDataHdr.pkt_type)
+export const MWR_PKT_DATA:             u8 = 0x10
+export const MWR_PKT_KEEPALIVE:        u8 = 0x11
+export const MWR_PKT_REKEY_COMMIT:     u8 = 0x12
+export const MWR_PKT_MIGRATE:          u8 = 0x13
+export const MWR_PKT_DISCONNECT:       u8 = 0x14
+
+// Cleartext header flags (unknown bits -> MWR_ERR_INVAL)
+export const MWR_CF_HAS_COOKIE:        u16 = 1
+export const MWR_CF_HAS_TICKET:        u16 = 2
+export const MWR_CF_KNOWN_MASK:        u16 = 3
+
+// Data header flags (unknown bits -> MWR_ERR_INVAL)
+export const MWR_DF_KEY_PHASE:         u8 = 1
+export const MWR_DF_CODEC_MASK:        u8 = 6
+export const MWR_DF_ECN_ECHO:          u8 = 8
+export const MWR_DF_KNOWN_MASK:        u8 = 15
+
+// Stateless per-datagram codecs (bits [2:1] of MwrDataHdr.flags)
+export const MWR_CODEC_RAW:            u8 = 0
+export const MWR_CODEC_LZ4:            u8 = 1
+export const MWR_CODEC_ZSTD:           u8 = 2
+
+// Session states
+export const MWR_STATE_FREE:           u8 = 0
+export const MWR_STATE_HANDSHAKE:      u8 = 1
+export const MWR_STATE_ACTIVE:         u8 = 2
+export const MWR_STATE_CLOSED:         u8 = 3
+
+// Error codes
+export const MWR_OK:                   i32 = 0
+export const MWR_ERR_INVAL:            i32 = -1
+export const MWR_ERR_TOO_SHORT:        i32 = -2
+export const MWR_ERR_MTU:              i32 = -3
+export const MWR_ERR_COOKIE:           i32 = -4
+export const MWR_ERR_REPLAY:           i32 = -5
+export const MWR_ERR_AUTH:             i32 = -6
+export const MWR_ERR_CODEC:            i32 = -7
+export const MWR_ERR_NONCE_EXHAUSTED:  i32 = -8
+export const MWR_ERR_STATE:            i32 = -9
+
+// ---- Frozen Wire & State Structs ----
+
+// 16 B cleartext preamble for handshake & stateless retry cookie packets.
+export struct MwrCleartextHdr
+    magic:       u32 // +0x00..0x03
+    version:     u8  // +0x04
+    pkt_type:    u8  // +0x05
+    flags:       u16 // +0x06..0x07
+    session_id:  u32 // +0x08..0x0B
+    payload_len: u16 // +0x0C..0x0D
+    reserved0:   u16 // +0x0E..0x0F
+end
+
+const assert(sizeof(MwrCleartextHdr) == 16)
+const assert(offsetof(MwrCleartextHdr, magic) == 0)
+const assert(offsetof(MwrCleartextHdr, version) == 4)
+const assert(offsetof(MwrCleartextHdr, pkt_type) == 5)
+const assert(offsetof(MwrCleartextHdr, flags) == 6)
+const assert(offsetof(MwrCleartextHdr, session_id) == 8)
+const assert(offsetof(MwrCleartextHdr, payload_len) == 12)
+const assert(offsetof(MwrCleartextHdr, reserved0) == 14)
+
+// 48 B stateless anti-amplification retry cookie.
+export struct MwrRetryCookie
+    time_bucket_30s: u64    // +0x00..0x07
+    key_epoch:       u32    // +0x08..0x0B
+    reserved0:       u32    // +0x0C..0x0F
+    mac_blake3:      [32]u8 // +0x10..0x2F
+end
+
+const assert(sizeof(MwrRetryCookie) == 48)
+const assert(offsetof(MwrRetryCookie, time_bucket_30s) == 0)
+const assert(offsetof(MwrRetryCookie, key_epoch) == 8)
+const assert(offsetof(MwrRetryCookie, reserved0) == 12)
+const assert(offsetof(MwrRetryCookie, mac_blake3) == 16)
+
+// 24 B unencrypted outer header authenticated as AEAD AAD.
+export struct MwrDataHdr
+    magic:      u32 // +0x00..0x03
+    version:    u8  // +0x04
+    pkt_type:   u8  // +0x05
+    flags:      u8  // +0x06
+    reserved0:  u8  // +0x07
+    session_id: u32 // +0x08..0x0B
+    plain_len:  u16 // +0x0C..0x0D
+    cipher_len: u16 // +0x0E..0x0F
+    pkt_nonce:  u64 // +0x10..0x17
+end
+
+const assert(sizeof(MwrDataHdr) == 24)
+const assert(offsetof(MwrDataHdr, magic) == 0)
+const assert(offsetof(MwrDataHdr, version) == 4)
+const assert(offsetof(MwrDataHdr, pkt_type) == 5)
+const assert(offsetof(MwrDataHdr, flags) == 6)
+const assert(offsetof(MwrDataHdr, reserved0) == 7)
+const assert(offsetof(MwrDataHdr, session_id) == 8)
+const assert(offsetof(MwrDataHdr, plain_len) == 12)
+const assert(offsetof(MwrDataHdr, cipher_len) == 14)
+const assert(offsetof(MwrDataHdr, pkt_nonce) == 16)
+
+// 40 B per-session 256-bit sliding replay-rejection window.
+export struct MwrReplayWindow
+    highest_nonce: u64    // +0x00..0x07
+    bitmap:        [4]u64 // +0x08..0x27
+end
+
+const assert(sizeof(MwrReplayWindow) == 40)
+const assert(offsetof(MwrReplayWindow, highest_nonce) == 0)
+const assert(offsetof(MwrReplayWindow, bitmap) == 8)
+
+// 32 B generic AEAD handover ticket header (authenticated as AAD).
+// Wire layout: [MwrTicketHdr (32 B)][Ciphertext (payload_len B)][Poly1305 Tag (16 B)].
+export struct MwrTicketHdr
+    magic:           u32    // +0x00..0x03: MWR_TICKET_MAGIC ("MWKT" LE)
+    version:         u16    // +0x04..0x05: 1
+    flags:           u16    // +0x06..0x07: caller-defined flags
+    key_id:          u32    // +0x08..0x0B: rotating ticket key selector
+    payload_len:     u16    // +0x0C..0x0D: opaque caller payload length
+    reserved0:       u16    // +0x0E..0x0F: must be 0
+    nonce12:         [12]u8 // +0x10..0x1B: 96-bit AEAD nonce
+    expires_delta_s: u32    // +0x1C..0x1F: caller-defined validity metadata
+end
+
+const assert(sizeof(MwrTicketHdr) == 32)
+const assert(offsetof(MwrTicketHdr, magic) == 0)
+const assert(offsetof(MwrTicketHdr, version) == 4)
+const assert(offsetof(MwrTicketHdr, flags) == 6)
+const assert(offsetof(MwrTicketHdr, key_id) == 8)
+const assert(offsetof(MwrTicketHdr, payload_len) == 12)
+const assert(offsetof(MwrTicketHdr, reserved0) == 14)
+const assert(offsetof(MwrTicketHdr, nonce12) == 16)
+const assert(offsetof(MwrTicketHdr, expires_delta_s) == 28)
+
+// 24 B peer address descriptor (IPv6 or IPv4-mapped IPv6 + port).
+export struct MwrPeerAddr
+    ip16: [16]u8 // +0x00..0x0F
+    port: u16    // +0x10..0x11
+    _pad: [6]u8  // +0x12..0x17
+end
+
+const assert(sizeof(MwrPeerAddr) == 24)
+
+// 64 B descriptor for mwr_ticket_seal.
+export struct MwrTicketParams
+    key32:           *const u8 // +0
+    nonce12:         *const u8 // +8
+    src:             *const u8 // +16
+    src_len:         usize     // +24
+    dst:             *u8       // +32
+    dst_cap:         usize     // +40
+    key_id:          u32       // +48
+    expires_delta_s: u32       // +52
+    flags:           u16       // +56
+    _pad:            [6]u8     // +58..63
+end
+
+const assert(sizeof(MwrTicketParams) == 64)
+
+// 72 B descriptor for mwr_seal_packet / mwr_open_packet (2 GP args!).
+export struct MwrPacketIo
+    src:         *const u8 // +0
+    src_len:     usize     // +8
+    dst:         *u8       // +16
+    dst_cap:     usize     // +24
+    scratch:     *u8       // +32
+    scratch_len: usize     // +40
+    now_ms:      u64       // +48
+    pkt_type:    u8        // +56
+    codec:       u8        // +57
+    flags_extra: u8        // +58
+    _pad0:       u8        // +59
+    out_len:     u32       // +60
+    out_nonce:   u64       // +64
+end
+
+const assert(sizeof(MwrPacketIo) == 72)
+
+// 256 B per-session transport state (caller-owned / slab-allocated).
+export struct MwrSession
+    session_id:              u32             // +0x00..0x03
+    is_initiator:            u8              // +0x04
+    tx_key_phase:            u8              // +0x05
+    rx_key_phase:            u8              // +0x06
+    state:                   u8              // +0x07
+    tx_key:                  [32]u8          // +0x08..0x27
+    rx_key:                  [32]u8          // +0x28..0x47
+    rx_key_prev:             [32]u8          // +0x48..0x67
+    tx_nonce:                u64             // +0x68..0x6F
+    rx_rekey_boundary_nonce: u64             // +0x70..0x77
+    rekey_grace_until_ms:    u64             // +0x78..0x7F
+    key_born_ms:             u64             // +0x80..0x87
+    key_pkts_sent:           u64             // +0x88..0x8F
+    last_rx_ms:              u64             // +0x90..0x97
+    rx_replay:               MwrReplayWindow // +0x98..0xBF
+    has_rx:                  u8              // +0xC0
+    has_rx_prev:             u8              // +0xC1
+    _pad:                    [62]u8          // +0xC2..0xFF
+end
+
+const assert(sizeof(MwrSession) == 256)
+const assert(offsetof(MwrSession, tx_key) == 8)
+const assert(offsetof(MwrSession, rx_key) == 40)
+const assert(offsetof(MwrSession, rx_key_prev) == 72)
+const assert(offsetof(MwrSession, tx_nonce) == 104)
+const assert(offsetof(MwrSession, rx_replay) == 152)
+
+region text
+
+// ---- Internal Helpers ----
+
+function mwr_fill_prologue(out13: *u8)
+    // "MWR1-NOISE-v1"
+    out13[0]  = 0x4D // 'M'
+    out13[1]  = 0x57 // 'W'
+    out13[2]  = 0x52 // 'R'
+    out13[3]  = 0x31 // '1'
+    out13[4]  = 0x2D // '-'
+    out13[5]  = 0x4E // 'N'
+    out13[6]  = 0x4F // 'O'
+    out13[7]  = 0x49 // 'I'
+    out13[8]  = 0x53 // 'S'
+    out13[9]  = 0x45 // 'E'
+    out13[10] = 0x2D // '-'
+    out13[11] = 0x76 // 'v'
+    out13[12] = 0x31 // '1'
+end
+
+function mwr_fill_rekey_ctx(out17: *u8, is_c2s: bool)
+    // "MWR1-REKEY-C2S-v1" or "MWR1-REKEY-S2C-v1"
+    out17[0]  = 0x4D // 'M'
+    out17[1]  = 0x57 // 'W'
+    out17[2]  = 0x52 // 'R'
+    out17[3]  = 0x31 // '1'
+    out17[4]  = 0x2D // '-'
+    out17[5]  = 0x52 // 'R'
+    out17[6]  = 0x45 // 'E'
+    out17[7]  = 0x4B // 'K'
+    out17[8]  = 0x45 // 'E'
+    out17[9]  = 0x59 // 'Y'
+    out17[10] = 0x2D // '-'
+    if is_c2s then
+        out17[11] = 0x43 // 'C'
+        out17[12] = 0x32 // '2'
+        out17[13] = 0x53 // 'S'
+    else
+        out17[11] = 0x53 // 'S'
+        out17[12] = 0x32 // '2'
+        out17[13] = 0x43 // 'C'
+    end
+    out17[14] = 0x2D // '-'
+    out17[15] = 0x76 // 'v'
+    out17[16] = 0x31 // '1'
+end
+
+function mwr_make_nonce12(out12: *u8, pkt_nonce: u64)
+    out12[0] = 0
+    out12[1] = 0
+    out12[2] = 0
+    out12[3] = 0
+    local n: u64 = pkt_nonce
+    local i: usize = 0
+    while i < 8 do
+        out12[4 + i] = (n & 0xFF) as u8
+        n = n >> 8
+        i = i + 1
+    end
+end
+
+function mwr_derive_rekey(key_in32: *const u8, is_c2s: bool, key_out32: *u8)
+    local ctx_str: [17]u8
+    mwr_fill_rekey_ctx(&ctx_str[0], is_c2s)
+    local b3: blake3.Blake3Ctx
+    blake3.init_derive_key(&b3, &ctx_str[0] as *const u8, 17)
+    blake3.update(&b3, key_in32, 32)
+    blake3.finish(&b3, key_out32, 32)
+    smem.secure_zero(&b3 as *u8, sizeof(blake3.Blake3Ctx))
+end
+
+function mwr_cookie_mac(key32: *const u8, peer: *const MwrPeerAddr, bucket_30s: u64, cli_epub32: *const u8, out_mac32: *u8)
+    local msg: [58]u8
+    local _p: *u8 = smem.copy(&msg[0], &peer.ip16[0] as *const u8, 16)
+    msg[16] = (peer.port & 0xFF) as u8
+    msg[17] = ((peer.port >> 8) & 0xFF) as u8
+    local b: u64 = bucket_30s
+    local i: usize = 0
+    while i < 8 do
+        msg[18 + i] = (b & 0xFF) as u8
+        b = b >> 8
+        i = i + 1
+    end
+    _p = smem.copy(&msg[26], cli_epub32, 32)
+
+    local b3: blake3.Blake3Ctx
+    blake3.init_keyed(&b3, key32)
+    blake3.update(&b3, &msg[0] as *const u8, 58)
+    blake3.finish(&b3, out_mac32, 32)
+    smem.secure_zero(&b3 as *u8, sizeof(blake3.Blake3Ctx))
+end
+
+// ---- 256-Bit Sliding Replay Window ----
+
+export function mwr_replay_init(win: *MwrReplayWindow)
+    win.highest_nonce = 0
+    win.bitmap[0] = 0
+    win.bitmap[1] = 0
+    win.bitmap[2] = 0
+    win.bitmap[3] = 0
+end
+
+export function mwr_replay_check(win: *const MwrReplayWindow, has_rx: bool, nonce: u64): bool
+    if not has_rx then
+        return true
+    end
+    if nonce > win.highest_nonce then
+        return true
+    end
+    local delta: u64 = win.highest_nonce - nonce
+    if delta >= 256 then
+        return false
+    end
+    local word: usize = (delta >> 6) as usize
+    local bit: u64 = delta & 63
+    return (win.bitmap[word] & ((1 as u64) << bit)) == 0
+end
+
+export function mwr_replay_commit(win: *MwrReplayWindow, has_rx: bool, nonce: u64)
+    if not has_rx then
+        win.highest_nonce = nonce
+        win.bitmap[0] = 1
+        win.bitmap[1] = 0
+        win.bitmap[2] = 0
+        win.bitmap[3] = 0
+        return
+    end
+    if nonce > win.highest_nonce then
+        local shift: u64 = nonce - win.highest_nonce
+        if shift >= 256 then
+            win.bitmap[0] = 1
+            win.bitmap[1] = 0
+            win.bitmap[2] = 0
+            win.bitmap[3] = 0
+        else
+            local wshift: usize = (shift >> 6) as usize
+            local bshift: u64 = shift & 63
+            local idx: usize = 4
+            while idx > 0 do
+                idx = idx - 1
+                local nv: u64 = 0
+                if idx >= wshift then
+                    local src_i: usize = idx - wshift
+                    local lo: u64 = win.bitmap[src_i] << bshift
+                    local hi: u64 = 0
+                    if bshift ~= 0 and src_i > 0 then
+                        hi = win.bitmap[src_i - 1] >> (64 - bshift)
+                    end
+                    nv = lo | hi
+                end
+                win.bitmap[idx] = nv
+            end
+            win.bitmap[0] = win.bitmap[0] | 1
+        end
+        win.highest_nonce = nonce
+    else
+        local delta: u64 = win.highest_nonce - nonce
+        if delta < 256 then
+            local word: usize = (delta >> 6) as usize
+            local bit: u64 = delta & 63
+            win.bitmap[word] = win.bitmap[word] | ((1 as u64) << bit)
+        end
+    end
+end
+
+// ---- Stateless Keyed-BLAKE3 Retry Cookies ----
+
+// Mints a 64 B MWR_PKT_RETRY_COOKIE datagram (MwrCleartextHdr 16 B + MwrRetryCookie 48 B).
+export function mwr_cookie_mint(key32: *const u8, key_epoch: u32, bucket_30s: u64, peer: *const MwrPeerAddr, cli_epub32: *const u8, out_pkt64: *u8): i32
+    local hdr: MwrCleartextHdr
+    hdr.magic = MWR_MAGIC
+    hdr.version = MWR_VERSION
+    hdr.pkt_type = MWR_PKT_RETRY_COOKIE
+    hdr.flags = 0
+    hdr.session_id = 0
+    hdr.payload_len = MWR_RETRY_COOKIE_SIZE as u16
+    hdr.reserved0 = 0
+
+    local ck: MwrRetryCookie
+    ck.time_bucket_30s = bucket_30s
+    ck.key_epoch = key_epoch
+    ck.reserved0 = 0
+    mwr_cookie_mac(key32, peer, bucket_30s, cli_epub32, &ck.mac_blake3[0])
+
+    local _p: *u8 = smem.copy(out_pkt64, &hdr as *const u8, MWR_CLEARTEXT_HDR_SIZE)
+    _p = smem.copy((out_pkt64 as usize + MWR_CLEARTEXT_HDR_SIZE) as *u8, &ck as *const u8, MWR_RETRY_COOKIE_SIZE)
+    return MWR_OK
+end
+
+// Validates an inbound INIT_IK / INIT_XX datagram BEFORE allocating any Noise state:
+//   1. Enforces init_len >= 256 B (MWR_MIN_INIT_BYTES) -> MWR_ERR_TOO_SHORT (silent drop!).
+//   2. Validates MwrCleartextHdr.
+//   3. If MWR_CF_HAS_COOKIE is absent -> MWR_ERR_COOKIE (caller mints 64 B RETRY_COOKIE).
+//   4. Verifies rotating bucket (cur or cur-1) and constant-time BLAKE3 MAC.
+export function mwr_cookie_verify_init(init_pkt: *const u8, init_len: usize, peer: *const MwrPeerAddr, key32: *const u8, cur_bucket_30s: u64, expected_epoch: u32): i32
+    if init_len < MWR_MIN_INIT_BYTES then
+        return MWR_ERR_TOO_SHORT
+    end
+    if init_len > MWR_SAFE_MTU then
+        return MWR_ERR_MTU
+    end
+    local hdr: MwrCleartextHdr
+    local _ = smem.copy(&hdr as *u8, init_pkt, MWR_CLEARTEXT_HDR_SIZE)
+    if hdr.magic ~= MWR_MAGIC or hdr.version ~= MWR_VERSION or hdr.reserved0 ~= 0 then
+        return MWR_ERR_INVAL
+    end
+    if hdr.pkt_type ~= MWR_PKT_INIT_IK and hdr.pkt_type ~= MWR_PKT_INIT_XX then
+        return MWR_ERR_INVAL
+    end
+    if (hdr.flags & (0xFFFF - MWR_CF_KNOWN_MASK)) ~= 0 then
+        return MWR_ERR_INVAL
+    end
+    local plen: usize = hdr.payload_len as usize
+    if MWR_CLEARTEXT_HDR_SIZE + plen > init_len then
+        return MWR_ERR_INVAL
+    end
+    if (hdr.flags & MWR_CF_HAS_COOKIE) == 0 then
+        if plen < 32 then
+            return MWR_ERR_INVAL
+        end
+        return MWR_ERR_COOKIE
+    end
+    if plen < MWR_RETRY_COOKIE_SIZE + 32 then
+        return MWR_ERR_INVAL
+    end
+
+    local ck: MwrRetryCookie
+    local _p2: *u8 = smem.copy(&ck as *u8, (init_pkt as usize + MWR_CLEARTEXT_HDR_SIZE) as *const u8, MWR_RETRY_COOKIE_SIZE)
+    if ck.reserved0 ~= 0 or ck.key_epoch ~= expected_epoch then
+        return MWR_ERR_COOKIE
+    end
+    local bucket_ok: bool = (ck.time_bucket_30s == cur_bucket_30s)
+    if not bucket_ok and cur_bucket_30s > 0 and ck.time_bucket_30s == (cur_bucket_30s - 1) then
+        bucket_ok = true
+    end
+    if not bucket_ok then
+        return MWR_ERR_COOKIE
+    end
+
+    local cli_epub: *const u8 = (init_pkt as usize + MWR_CLEARTEXT_HDR_SIZE + MWR_RETRY_COOKIE_SIZE) as *const u8
+    local expect_mac: [32]u8
+    mwr_cookie_mac(key32, peer, ck.time_bucket_30s, cli_epub, &expect_mac[0])
+    local eq: bool = smem.ct_eq(&ck.mac_blake3[0] as *const u8, &expect_mac[0] as *const u8, 32)
+    smem.secure_zero(&expect_mac[0], 32)
+    if not eq then
+        return MWR_ERR_COOKIE
+    end
+    return MWR_OK
+end
+
+// Helper: builds a padded (>= 256 B) INIT_IK or INIT_XX datagram with optional 48 B RetryCookie.
+export function mwr_build_init_pkt(pkt_type: u8, cookie: *const MwrRetryCookie, noise_msg: *const u8, noise_len: usize, out_buf: *u8, out_cap: usize): (usize, i32)
+    if pkt_type ~= MWR_PKT_INIT_IK and pkt_type ~= MWR_PKT_INIT_XX then
+        return 0, MWR_ERR_INVAL
+    end
+    if noise_len < 32 then
+        return 0, MWR_ERR_INVAL
+    end
+    local flags: u16 = 0
+    local ck_len: usize = 0
+    if (cookie as usize) ~= 0 then
+        flags = MWR_CF_HAS_COOKIE
+        ck_len = MWR_RETRY_COOKIE_SIZE
+    end
+    local plen: usize = ck_len + noise_len
+    local raw_len: usize = MWR_CLEARTEXT_HDR_SIZE + plen
+    if raw_len > MWR_SAFE_MTU then
+        return 0, MWR_ERR_MTU
+    end
+    local total_len: usize = raw_len
+    if total_len < MWR_MIN_INIT_BYTES then
+        total_len = MWR_MIN_INIT_BYTES
+    end
+    if total_len > out_cap then
+        return 0, MWR_ERR_MTU
+    end
+
+    local hdr: MwrCleartextHdr
+    hdr.magic = MWR_MAGIC
+    hdr.version = MWR_VERSION
+    hdr.pkt_type = pkt_type
+    hdr.flags = flags
+    hdr.session_id = 0
+    hdr.payload_len = plen as u16
+    hdr.reserved0 = 0
+
+    local _p: *u8 = smem.copy(out_buf, &hdr as *const u8, MWR_CLEARTEXT_HDR_SIZE)
+    local off: usize = MWR_CLEARTEXT_HDR_SIZE
+    if ck_len > 0 then
+        _p = smem.copy((out_buf as usize + off) as *u8, cookie as *const u8, MWR_RETRY_COOKIE_SIZE)
+        off = off + MWR_RETRY_COOKIE_SIZE
+    end
+    _p = smem.copy((out_buf as usize + off) as *u8, noise_msg, noise_len)
+    off = off + noise_len
+    if total_len > off then
+        _p = smem.zero((out_buf as usize + off) as *u8, total_len - off)
+    end
+    return total_len, MWR_OK
+end
+
+// ---- Noise_IK & Noise_XX Handshake Wrappers ----
+
+export function mwr_hs_init(ns: *noise.NoiseState, pattern: u32, is_initiator: u32, s_priv: *const u8, e_priv: *const u8, rs_pub: *const u8): i32
+    local pro: [13]u8
+    mwr_fill_prologue(&pro[0])
+
+    local cfg: noise.NoiseConfig
+    cfg.pattern = pattern
+    cfg.is_initiator = is_initiator
+    cfg.prologue = (&pro[0] as usize) as u64
+    cfg.prologue_len = 13
+    cfg.s_priv = (s_priv as usize) as u64
+    cfg.s_pub = 0
+    cfg.e_priv = (e_priv as usize) as u64
+    cfg.rs_pub = (rs_pub as usize) as u64
+
+    local ok: bool = noise.init(ns, &cfg)
+    if not ok then
+        return MWR_ERR_INVAL
+    end
+    return MWR_OK
+end
+
+export function mwr_hs_write(ns: *noise.NoiseState, payload: *const u8, payload_len: usize, out: *u8, out_cap: usize): (usize, i32)
+    local written: usize, ok: bool = noise.write_message(ns, payload, payload_len, out, out_cap)
+    if not ok then
+        return 0, MWR_ERR_STATE
+    end
+    return written, MWR_OK
+end
+
+export function mwr_hs_read(ns: *noise.NoiseState, msg: *const u8, msg_len: usize, out: *u8, out_cap: usize): (usize, i32)
+    local written: usize, ok: bool = noise.read_message(ns, msg, msg_len, out, out_cap)
+    if not ok then
+        return 0, MWR_ERR_AUTH
+    end
+    return written, MWR_OK
+end
+
+export function mwr_hs_remote_static(ns: *const noise.NoiseState, out32: *u8): bool
+    return noise.remote_static(ns, out32)
+end
+
+export function mwr_hs_finish(ns: *noise.NoiseState, sess: *MwrSession, session_id: u32, now_ms: u64): i32
+    local tx_cs: noise.NoiseCipher
+    local rx_cs: noise.NoiseCipher
+    local is_init: u8 = ns.is_initiator as u8
+    local ok: bool = noise.split(ns, &tx_cs, &rx_cs)
+    if not ok then
+        smem.secure_zero(&tx_cs as *u8, sizeof(noise.NoiseCipher))
+        smem.secure_zero(&rx_cs as *u8, sizeof(noise.NoiseCipher))
+        return MWR_ERR_STATE
+    end
+
+    local _p: *u8 = smem.zero(sess as *u8, sizeof(MwrSession))
+    sess.session_id = session_id
+    sess.is_initiator = is_init
+    sess.tx_key_phase = 0
+    sess.rx_key_phase = 0
+    sess.state = MWR_STATE_ACTIVE
+    _p = smem.copy(&sess.tx_key[0], &tx_cs.k[0] as *const u8, 32)
+    _p = smem.copy(&sess.rx_key[0], &rx_cs.k[0] as *const u8, 32)
+    sess.tx_nonce = 1
+    sess.key_born_ms = now_ms
+    sess.last_rx_ms = now_ms
+    mwr_replay_init(&sess.rx_replay)
+
+    smem.secure_zero(&tx_cs as *u8, sizeof(noise.NoiseCipher))
+    smem.secure_zero(&rx_cs as *u8, sizeof(noise.NoiseCipher))
+    return MWR_OK
+end
+
+// ---- Generic AEAD Handover Tickets ----
+
+export function mwr_ticket_seal(p: *const MwrTicketParams): (usize, i32)
+    if p.src_len > 1024 then
+        return 0, MWR_ERR_INVAL
+    end
+    local total: usize = MWR_TICKET_HDR_SIZE + p.src_len + MWR_TAG_SIZE
+    if total > p.dst_cap then
+        return 0, MWR_ERR_MTU
+    end
+
+    local hdr: MwrTicketHdr
+    hdr.magic = MWR_TICKET_MAGIC
+    hdr.version = 1
+    hdr.flags = p.flags
+    hdr.key_id = p.key_id
+    hdr.payload_len = p.src_len as u16
+    hdr.reserved0 = 0
+    local _p: *u8 = smem.copy(&hdr.nonce12[0], p.nonce12, 12)
+    hdr.expires_delta_s = p.expires_delta_s
+
+    _p = smem.copy(p.dst, &hdr as *const u8, MWR_TICKET_HDR_SIZE)
+
+    local ap: aead.AeadParams
+    ap.key = (p.key32 as usize) as u64
+    ap.nonce = (p.nonce12 as usize) as u64
+    ap.aad = (p.dst as usize) as u64
+    ap.aad_len = MWR_TICKET_HDR_SIZE as u64
+    ap.src = (p.src as usize) as u64
+    ap.dst = (p.dst as usize + MWR_TICKET_HDR_SIZE) as u64
+    ap.len = p.src_len as u64
+    ap.tag = (p.dst as usize + MWR_TICKET_HDR_SIZE + p.src_len) as u64
+
+    local ok: bool = aead.seal(&ap)
+    if not ok then
+        return 0, MWR_ERR_AUTH
+    end
+    return total, MWR_OK
+end
+
+export function mwr_ticket_open(key32: *const u8, sealed: *const u8, sealed_len: usize, out_plain: *u8, out_cap: usize, out_hdr: *MwrTicketHdr): (usize, i32)
+    if sealed_len < MWR_TICKET_HDR_SIZE + MWR_TAG_SIZE then
+        return 0, MWR_ERR_TOO_SHORT
+    end
+    local hdr: MwrTicketHdr
+    local _ = smem.copy(&hdr as *u8, sealed, MWR_TICKET_HDR_SIZE)
+    if hdr.magic ~= MWR_TICKET_MAGIC or hdr.version ~= 1 or hdr.reserved0 ~= 0 then
+        return 0, MWR_ERR_INVAL
+    end
+    local plen: usize = hdr.payload_len as usize
+    if MWR_TICKET_HDR_SIZE + plen + MWR_TAG_SIZE ~= sealed_len then
+        return 0, MWR_ERR_INVAL
+    end
+    if plen > out_cap then
+        return 0, MWR_ERR_MTU
+    end
+
+    local ap: aead.AeadParams
+    ap.key = (key32 as usize) as u64
+    ap.nonce = (&hdr.nonce12[0] as usize) as u64
+    ap.aad = (sealed as usize) as u64
+    ap.aad_len = MWR_TICKET_HDR_SIZE as u64
+    ap.src = (sealed as usize + MWR_TICKET_HDR_SIZE) as u64
+    ap.dst = (out_plain as usize) as u64
+    ap.len = plen as u64
+    ap.tag = (sealed as usize + MWR_TICKET_HDR_SIZE + plen) as u64
+
+    local ok: bool = aead.open(&ap)
+    if not ok then
+        return 0, MWR_ERR_AUTH
+    end
+    if (out_hdr as usize) ~= 0 then
+        local _ = smem.copy(out_hdr as *u8, &hdr as *const u8, MWR_TICKET_HDR_SIZE)
+    end
+    return plen, MWR_OK
+end
+
+// ---- Directional Key Ratcheting & Grace-Window Scrub ----
+
+export function mwr_rekey_tx(sess: *MwrSession, now_ms: u64): i32
+    if sess.state ~= MWR_STATE_ACTIVE then
+        return MWR_ERR_STATE
+    end
+    local is_c2s: bool = (sess.is_initiator ~= 0)
+    local next_k: [32]u8
+    mwr_derive_rekey(&sess.tx_key[0] as *const u8, is_c2s, &next_k[0])
+    local _ = smem.copy(&sess.tx_key[0], &next_k[0] as *const u8, 32)
+    smem.secure_zero(&next_k[0], 32)
+    sess.tx_key_phase = sess.tx_key_phase ^ 1
+    sess.key_pkts_sent = 0
+    sess.key_born_ms = now_ms
+    // tx_nonce is strictly session-lifetime monotonic and NEVER resets on rekey!
+    return MWR_OK
+end
+
+export function mwr_scrub_expired_prev_key(sess: *MwrSession, now_ms: u64)
+    if sess.has_rx_prev ~= 0 and now_ms > sess.rekey_grace_until_ms then
+        smem.secure_zero(&sess.rx_key_prev[0], 32)
+        sess.has_rx_prev = 0
+    end
+end
+
+export function mwr_session_destroy(sess: *MwrSession)
+    smem.secure_zero(sess as *u8, sizeof(MwrSession))
+end
+
+// ---- Per-Datagram AEAD Seal & Open (RAW / LZ4 / ZSTD) ----
+
+export function mwr_seal_packet(sess: *MwrSession, io: *MwrPacketIo): i32
+    if sess.state ~= MWR_STATE_ACTIVE then
+        return MWR_ERR_STATE
+    end
+    if sess.tx_nonce >= MWR_MAX_NONCE then
+        return MWR_ERR_NONCE_EXHAUSTED
+    end
+    if io.src_len > MWR_MAX_UNCOMP_PAYLOAD then
+        return MWR_ERR_MTU
+    end
+    if io.codec > MWR_CODEC_ZSTD then
+        return MWR_ERR_INVAL
+    end
+
+    // Auto-rekey when packet or time threshold reached
+    if sess.key_pkts_sent >= MWR_REKEY_MAX_PKTS or (io.now_ms >= sess.key_born_ms and (io.now_ms - sess.key_born_ms) >= MWR_REKEY_MAX_MS) then
+        local rrc: i32 = mwr_rekey_tx(sess, io.now_ms)
+        if rrc ~= MWR_OK then
+            return rrc
+        end
+    end
+
+    local pt_ptr: *const u8 = io.src
+    local cipher_len: usize = io.src_len
+
+    if io.codec == MWR_CODEC_RAW then
+        if cipher_len > MWR_MAX_CIPHER_PAYLOAD then
+            return MWR_ERR_MTU
+        end
+    elseif io.codec == MWR_CODEC_LZ4 then
+        if (io.scratch as usize) == 0 or io.scratch_len < MWR_SCRATCH_LZ4_MIN then
+            return MWR_ERR_INVAL
+        end
+        local lcfg: lz4.Lz4CompressConfig
+        lcfg.src = (io.src as usize) as u64
+        lcfg.src_len = io.src_len as u64
+        lcfg.dst = (io.scratch as usize) as u64
+        lcfg.dst_cap = MWR_MAX_CIPHER_PAYLOAD as u64
+        lcfg.scratch = (io.scratch as usize + 1168) as u64
+        local clen: usize, lok: bool = lz4.compress_cfg(&lcfg)
+        if not lok or clen > MWR_MAX_CIPHER_PAYLOAD then
+            return MWR_ERR_CODEC
+        end
+        pt_ptr = io.scratch as *const u8
+        cipher_len = clen
+    else
+        // MWR_CODEC_ZSTD
+        if (io.scratch as usize) == 0 or io.scratch_len < MWR_SCRATCH_ZSTD_ENC_MIN then
+            return MWR_ERR_INVAL
+        end
+        local zlen: usize, zrc: i64 = zstd.compress(io.src, io.src_len, io.scratch, MWR_MAX_CIPHER_PAYLOAD, (io.scratch as usize + 1168) as *u8)
+        if zrc ~= 0 or zlen > MWR_MAX_CIPHER_PAYLOAD then
+            return MWR_ERR_CODEC
+        end
+        pt_ptr = io.scratch as *const u8
+        cipher_len = zlen
+    end
+
+    local wire_len: usize = MWR_DATA_HDR_SIZE + cipher_len + MWR_TAG_SIZE
+    if wire_len > MWR_SAFE_MTU or wire_len > io.dst_cap then
+        return MWR_ERR_MTU
+    end
+
+    local nonce_val: u64 = sess.tx_nonce
+    local hdr_flags: u8 = (sess.tx_key_phase & MWR_DF_KEY_PHASE) | ((io.codec & 3) << 1) | (io.flags_extra & MWR_DF_ECN_ECHO)
+
+    local hdr: MwrDataHdr
+    hdr.magic = MWR_MAGIC
+    hdr.version = MWR_VERSION
+    hdr.pkt_type = io.pkt_type
+    hdr.flags = hdr_flags
+    hdr.reserved0 = 0
+    hdr.session_id = sess.session_id
+    hdr.plain_len = io.src_len as u16
+    hdr.cipher_len = cipher_len as u16
+    hdr.pkt_nonce = nonce_val
+
+    local _ = smem.copy(io.dst, &hdr as *const u8, MWR_DATA_HDR_SIZE)
+
+    local nonce12: [12]u8
+    mwr_make_nonce12(&nonce12[0], nonce_val)
+
+    local ap: aead.AeadParams
+    ap.key = (&sess.tx_key[0] as usize) as u64
+    ap.nonce = (&nonce12[0] as usize) as u64
+    ap.aad = (io.dst as usize) as u64
+    ap.aad_len = MWR_DATA_HDR_SIZE as u64
+    ap.src = (pt_ptr as usize) as u64
+    ap.dst = (io.dst as usize + MWR_DATA_HDR_SIZE) as u64
+    ap.len = cipher_len as u64
+    ap.tag = (io.dst as usize + MWR_DATA_HDR_SIZE + cipher_len) as u64
+
+    local ok: bool = aead.seal(&ap)
+    if not ok then
+        return MWR_ERR_AUTH
+    end
+
+    sess.tx_nonce = nonce_val + 1
+    sess.key_pkts_sent = sess.key_pkts_sent + 1
+    io.out_len = wire_len as u32
+    io.out_nonce = nonce_val
+    return MWR_OK
+end
+
+export function mwr_open_packet(sess: *MwrSession, io: *MwrPacketIo): i32
+    if sess.state ~= MWR_STATE_ACTIVE then
+        return MWR_ERR_STATE
+    end
+    mwr_scrub_expired_prev_key(sess, io.now_ms)
+
+    if io.src_len < MWR_DATA_HDR_SIZE + MWR_TAG_SIZE then
+        return MWR_ERR_TOO_SHORT
+    end
+    if io.src_len > MWR_SAFE_MTU then
+        return MWR_ERR_MTU
+    end
+
+    local hdr: MwrDataHdr
+    local _ = smem.copy(&hdr as *u8, io.src, MWR_DATA_HDR_SIZE)
+    if hdr.magic ~= MWR_MAGIC or hdr.version ~= MWR_VERSION or hdr.reserved0 ~= 0 then
+        return MWR_ERR_INVAL
+    end
+    if (hdr.flags & (0xFF - MWR_DF_KNOWN_MASK)) ~= 0 then
+        return MWR_ERR_INVAL
+    end
+    local codec: u8 = (hdr.flags & MWR_DF_CODEC_MASK) >> 1
+    if codec > MWR_CODEC_ZSTD then
+        return MWR_ERR_INVAL
+    end
+    if hdr.session_id ~= sess.session_id then
+        return MWR_ERR_INVAL
+    end
+    local clen: usize = hdr.cipher_len as usize
+    local plen: usize = hdr.plain_len as usize
+    if clen > MWR_MAX_CIPHER_PAYLOAD or plen > MWR_MAX_UNCOMP_PAYLOAD then
+        return MWR_ERR_MTU
+    end
+    if MWR_DATA_HDR_SIZE + clen + MWR_TAG_SIZE ~= io.src_len then
+        return MWR_ERR_INVAL
+    end
+    if plen > io.dst_cap then
+        return MWR_ERR_MTU
+    end
+
+    // Step 1: Replay pre-check BEFORE Poly1305 AEAD!
+    if not mwr_replay_check(&sess.rx_replay, sess.has_rx ~= 0, hdr.pkt_nonce) then
+        return MWR_ERR_REPLAY
+    end
+
+    // Select decrypt destination (direct into io.dst for RAW, else io.scratch[0..clen])
+    local dec_dst: *u8 = io.dst
+    if codec ~= MWR_CODEC_RAW then
+        if (io.scratch as usize) == 0 or io.scratch_len < 1168 then
+            return MWR_ERR_INVAL
+        end
+        dec_dst = io.scratch
+    else
+        if plen ~= clen then
+            return MWR_ERR_INVAL
+        end
+    end
+
+    local nonce12: [12]u8
+    mwr_make_nonce12(&nonce12[0], hdr.pkt_nonce)
+
+    local ap: aead.AeadParams
+    ap.nonce = (&nonce12[0] as usize) as u64
+    ap.aad = (io.src as usize) as u64
+    ap.aad_len = MWR_DATA_HDR_SIZE as u64
+    ap.src = (io.src as usize + MWR_DATA_HDR_SIZE) as u64
+    ap.dst = (dec_dst as usize) as u64
+    ap.len = clen as u64
+    ap.tag = (io.src as usize + MWR_DATA_HDR_SIZE + clen) as u64
+
+    local hdr_phase: u8 = hdr.flags & MWR_DF_KEY_PHASE
+    local authed: bool = false
+
+    if hdr_phase == sess.rx_key_phase then
+        ap.key = (&sess.rx_key[0] as usize) as u64
+        authed = aead.open(&ap)
+    else
+        // Case B1: Late reordered pre-rekey packet during 5000 ms grace window
+        if sess.has_rx_prev ~= 0 and hdr.pkt_nonce < sess.rx_rekey_boundary_nonce and io.now_ms <= sess.rekey_grace_until_ms then
+            ap.key = (&sess.rx_key_prev[0] as usize) as u64
+            authed = aead.open(&ap)
+        end
+        // Case B2: Peer ratcheted to next key phase
+        if not authed then
+            local rx_is_c2s: bool = (sess.is_initiator == 0)
+            local rx_next: [32]u8
+            mwr_derive_rekey(&sess.rx_key[0] as *const u8, rx_is_c2s, &rx_next[0])
+            ap.key = (&rx_next[0] as usize) as u64
+            authed = aead.open(&ap)
+            if authed then
+                local _p1: *u8 = smem.copy(&sess.rx_key_prev[0], &sess.rx_key[0] as *const u8, 32)
+                _p1 = smem.copy(&sess.rx_key[0], &rx_next[0] as *const u8, 32)
+                sess.rx_key_phase = hdr_phase
+                sess.rx_rekey_boundary_nonce = hdr.pkt_nonce
+                sess.rekey_grace_until_ms = io.now_ms + MWR_REKEY_GRACE_MS
+                sess.has_rx_prev = 1
+            end
+            smem.secure_zero(&rx_next[0], 32)
+        end
+    end
+
+    if not authed then
+        return MWR_ERR_AUTH
+    end
+
+    // Step 2: Commit replay window ONLY AFTER AEAD authentication succeeds!
+    mwr_replay_commit(&sess.rx_replay, sess.has_rx ~= 0, hdr.pkt_nonce)
+    sess.has_rx = 1
+    sess.last_rx_ms = io.now_ms
+
+    // Step 3: Stateless decompression
+    if codec == MWR_CODEC_LZ4 then
+        local dlen: usize, dok: bool = lz4.decompress(dec_dst as *const u8, clen, io.dst, plen)
+        if not dok or dlen ~= plen then
+            return MWR_ERR_CODEC
+        end
+    elseif codec == MWR_CODEC_ZSTD then
+        if io.scratch_len < MWR_SCRATCH_ZSTD_DEC_MIN then
+            return MWR_ERR_INVAL
+        end
+        local zlen: usize, zrc: i64 = zstd.decompress(dec_dst as *const u8, clen, io.dst, plen, (io.scratch as usize + 1168) as *u8)
+        if zrc ~= 0 or zlen ~= plen then
+            return MWR_ERR_CODEC
+        end
+    end
+
+    io.pkt_type = hdr.pkt_type
+    io.codec = codec
+    io.flags_extra = hdr.flags
+    io.out_len = plen as u32
+    io.out_nonce = hdr.pkt_nonce
+    return MWR_OK
+end
+
+end

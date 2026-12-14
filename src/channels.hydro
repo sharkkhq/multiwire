@@ -1,0 +1,575 @@
+// src/channels.hydro — 6-Channel Batch Framing, 32-Packet SACK & Bounded Fragment Reassembly
+// Freestanding, zero OS dependencies, zero heap, zero cross-channel HOL blocking.
+
+module_version 1, 0, 0
+
+import "std/mem.asm" as smem
+
+export const MWR_CHANNEL_COUNT:      u8  = 6
+export const MWR_MAX_BULK_MSG_SIZE:  u32 = 4194304 // 4 MiB hard reassembly quota
+export const MWR_MAX_FRAGS_PER_MSG:  u16 = 4096
+
+// MwrBatchHdr.batch_flags (unknown bits -> ERR_INVAL)
+export const MWR_BF_HAS_SNAPSHOT:    u8  = 1
+export const MWR_BF_CONGESTION_MARK: u8  = 2
+export const MWR_BF_ACK_ONLY:        u8  = 4
+export const MWR_BF_HAS_CHAN_ACKS:   u8  = 8
+export const MWR_BF_KNOWN_MASK:      u8  = 15
+
+// MwrChannelFrameHdr.frame_flags (unknown bits -> ERR_INVAL)
+export const MWR_FF_IS_FRAGMENT:     u8  = 1
+export const MWR_FF_FRAG_FIRST:      u8  = 2
+export const MWR_FF_FRAG_LAST:       u8  = 4
+export const MWR_FF_ZSTD_BULK:       u8  = 8
+export const MWR_FF_KNOWN_MASK:      u8  = 15
+
+// Return codes
+export const MWR_CH_OK:              i32 = 0
+export const MWR_CH_ERR_INVAL:       i32 = -1
+export const MWR_CH_ERR_FULL:        i32 = -2
+export const MWR_CH_ERR_TRUNC:       i32 = -3
+export const MWR_CH_ERR_OOB:         i32 = -4
+export const MWR_CH_ERR_DUP:         i32 = -5
+
+// 16 B plaintext header at byte 0 of every decrypted MWR_PKT_DATA payload.
+export struct MwrBatchHdr
+    ack_bitmap:    u32 // +0x00..0x03
+    ack_pkt_seq:   u32 // +0x04..0x07
+    server_tick:   u32 // +0x08..0x0B
+    frame_count:   u8  // +0x0C
+    batch_flags:   u8  // +0x0D
+    tx_delay_us16: u16 // +0x0E..0x0F
+end
+
+const assert(sizeof(MwrBatchHdr) == 16)
+const assert(offsetof(MwrBatchHdr, ack_bitmap) == 0)
+const assert(offsetof(MwrBatchHdr, ack_pkt_seq) == 4)
+const assert(offsetof(MwrBatchHdr, server_tick) == 8)
+const assert(offsetof(MwrBatchHdr, frame_count) == 12)
+const assert(offsetof(MwrBatchHdr, batch_flags) == 13)
+const assert(offsetof(MwrBatchHdr, tx_delay_us16) == 14)
+
+// 8 B per-message header packed back-to-back inside a decrypted MWR_PKT_DATA batch.
+export struct MwrChannelFrameHdr
+    channel_id:  u8  // +0x00: 0..5 (> 5 -> ERR_INVAL)
+    frame_flags: u8  // +0x01: MWR_FF_* (unknown -> ERR_INVAL)
+    opcode:      u16 // +0x02..0x03: opaque caller opcode
+    chan_seq:    u16 // +0x04..0x05: independent per-channel 16-bit sequence
+    body_len:    u16 // +0x06..0x07: exact payload bytes following (includes MwrFragPrefix if FRAG_FIRST)
+end
+
+const assert(sizeof(MwrChannelFrameHdr) == 8)
+const assert(offsetof(MwrChannelFrameHdr, channel_id) == 0)
+const assert(offsetof(MwrChannelFrameHdr, frame_flags) == 1)
+const assert(offsetof(MwrChannelFrameHdr, opcode) == 2)
+const assert(offsetof(MwrChannelFrameHdr, chan_seq) == 4)
+const assert(offsetof(MwrChannelFrameHdr, body_len) == 6)
+
+// 8 B prefix immediately after MwrChannelFrameHdr when (frame_flags & MWR_FF_FRAG_FIRST) ~= 0.
+export struct MwrFragPrefix
+    msg_id:      u16 // +0x00..0x01
+    frag_count:  u16 // +0x02..0x03: 1..4096
+    total_bytes: u32 // +0x04..0x07: <= MWR_MAX_BULK_MSG_SIZE
+end
+
+const assert(sizeof(MwrFragPrefix) == 8)
+const assert(offsetof(MwrFragPrefix, msg_id) == 0)
+const assert(offsetof(MwrFragPrefix, frag_count) == 2)
+const assert(offsetof(MwrFragPrefix, total_bytes) == 4)
+
+// 8 B per-channel selective ACK block (appended after frames when MWR_BF_HAS_CHAN_ACKS is set).
+export struct MwrChannelAckBlock
+    channel_id:  u8  // +0x00: 2..5
+    reserved0:   u8  // +0x01: must be 0
+    cum_ack_seq: u16 // +0x02..0x03
+    sack_mask:   u32 // +0x04..0x07: bit i=1 iff (cum_ack_seq + 1 + i) received (0 <= i < 32)
+end
+
+const assert(sizeof(MwrChannelAckBlock) == 8)
+const assert(offsetof(MwrChannelAckBlock, channel_id) == 0)
+const assert(offsetof(MwrChannelAckBlock, reserved0) == 1)
+const assert(offsetof(MwrChannelAckBlock, cum_ack_seq) == 2)
+const assert(offsetof(MwrChannelAckBlock, sack_mask) == 4)
+
+export struct MwrBatchWriter
+    buf:         *u8
+    cap:         usize
+    pos:         usize
+    frame_count: u8
+    batch_flags: u8
+    sealed_acks: u8
+    _pad:        [5]u8
+end
+
+const assert(sizeof(MwrBatchWriter) == 32)
+
+export struct MwrBatchReader
+    buf:         *const u8
+    len:         usize
+    pos:         usize
+    frames_left: u8
+    batch_flags: u8
+    _pad:        [6]u8
+end
+
+const assert(sizeof(MwrBatchReader) == 32)
+
+export struct MwrSackWindow
+    cum_ack:     u16
+    has_init:    u8
+    _pad0:       u8
+    sack_mask:   u32
+    next_tx_seq: u16
+    _pad1:       u16
+    _pad2:       u32
+end
+
+const assert(sizeof(MwrSackWindow) == 16)
+
+// Caller-owned bounded fragment reassembler (560 B).
+export struct MwrFragReasm
+    data_buf:    *u8       // +0
+    data_cap:    usize     // +8
+    total_bytes: u32       // +16
+    chunk_size:  u32       // +20
+    msg_id:      u16       // +24
+    base_seq:    u16       // +26
+    frag_count:  u16       // +28
+    frags_rx:    u16       // +30
+    active:      u8        // +32
+    is_zstd:     u8        // +33
+    channel_id:  u8        // +34
+    _pad0:       u8        // +35
+    opcode:      u16       // +36
+    _pad1:       u16       // +38
+    _pad2:       u64       // +40
+    bitmap:      [64]u64   // +48..559 (4096 bits)
+end
+
+const assert(sizeof(MwrFragReasm) == 560)
+const assert(offsetof(MwrFragReasm, bitmap) == 48)
+
+region text
+
+// ---- Sequence Arithmetic ----
+
+export function mwr_seq_lt(a: u16, b: u16): bool
+    local diff: i16 = (a - b) as i16
+    return diff < 0
+end
+
+export function mwr_unrel_seq_accept(highest: *u16, has_rx: *u8, seq: u16): bool
+    if has_rx.* == 0 then
+        highest.* = seq
+        has_rx.* = 1
+        return true
+    end
+    if mwr_seq_lt(seq, highest.*) or seq == highest.* then
+        return false
+    end
+    highest.* = seq
+    return true
+end
+
+// ---- Batch Packer ----
+
+export function mwr_batch_begin(bw: *MwrBatchWriter, buf: *u8, cap: usize, hdr: *const MwrBatchHdr): i32
+    if cap < sizeof(MwrBatchHdr) then
+        return MWR_CH_ERR_FULL
+    end
+    if (hdr.batch_flags & (0xFF - MWR_BF_KNOWN_MASK)) ~= 0 then
+        return MWR_CH_ERR_INVAL
+    end
+    local _ = smem.copy(buf, hdr as *const u8, sizeof(MwrBatchHdr))
+    bw.buf = buf
+    bw.cap = cap
+    bw.pos = sizeof(MwrBatchHdr)
+    bw.frame_count = 0
+    bw.batch_flags = hdr.batch_flags
+    bw.sealed_acks = 0
+    return MWR_CH_OK
+end
+
+export function mwr_batch_add_frame(bw: *MwrBatchWriter, hdr: *const MwrChannelFrameHdr, body: *const u8): i32
+    if bw.sealed_acks ~= 0 then
+        return MWR_CH_ERR_INVAL
+    end
+    if hdr.channel_id >= MWR_CHANNEL_COUNT then
+        return MWR_CH_ERR_INVAL
+    end
+    if (hdr.frame_flags & (0xFF - MWR_FF_KNOWN_MASK)) ~= 0 then
+        return MWR_CH_ERR_INVAL
+    end
+    if bw.frame_count == 255 then
+        return MWR_CH_ERR_FULL
+    end
+    local need: usize = sizeof(MwrChannelFrameHdr) + (hdr.body_len as usize)
+    if bw.pos + need > bw.cap then
+        return MWR_CH_ERR_FULL
+    end
+    local _ = smem.copy((bw.buf as usize + bw.pos) as *u8, hdr as *const u8, sizeof(MwrChannelFrameHdr))
+    bw.pos = bw.pos + sizeof(MwrChannelFrameHdr)
+    if hdr.body_len > 0 then
+        local _ = smem.copy((bw.buf as usize + bw.pos) as *u8, body, hdr.body_len as usize)
+        bw.pos = bw.pos + (hdr.body_len as usize)
+    end
+    bw.frame_count = bw.frame_count + 1
+    return MWR_CH_OK
+end
+
+export function mwr_batch_add_frag_frame(bw: *MwrBatchWriter, hdr: *const MwrChannelFrameHdr, fpre: *const MwrFragPrefix, frag_data: *const u8, frag_len: u16): i32
+    if bw.sealed_acks ~= 0 then
+        return MWR_CH_ERR_INVAL
+    end
+    if hdr.channel_id >= MWR_CHANNEL_COUNT then
+        return MWR_CH_ERR_INVAL
+    end
+    if (hdr.frame_flags & (0xFF - MWR_FF_KNOWN_MASK)) ~= 0 then
+        return MWR_CH_ERR_INVAL
+    end
+    if (hdr.frame_flags & MWR_FF_IS_FRAGMENT) == 0 then
+        return MWR_CH_ERR_INVAL
+    end
+    if bw.frame_count == 255 then
+        return MWR_CH_ERR_FULL
+    end
+    local has_first: bool = (hdr.frame_flags & MWR_FF_FRAG_FIRST) ~= 0
+    local pre_len: usize = 0
+    if has_first then
+        pre_len = sizeof(MwrFragPrefix)
+    end
+    local blen: usize = pre_len + (frag_len as usize)
+    if blen > 65535 then
+        return MWR_CH_ERR_INVAL
+    end
+    local need: usize = sizeof(MwrChannelFrameHdr) + blen
+    if bw.pos + need > bw.cap then
+        return MWR_CH_ERR_FULL
+    end
+
+    local hcopy: MwrChannelFrameHdr
+    hcopy.channel_id = hdr.channel_id
+    hcopy.frame_flags = hdr.frame_flags
+    hcopy.opcode = hdr.opcode
+    hcopy.chan_seq = hdr.chan_seq
+    hcopy.body_len = blen as u16
+
+    local _ = smem.copy((bw.buf as usize + bw.pos) as *u8, &hcopy as *const u8, sizeof(MwrChannelFrameHdr))
+    bw.pos = bw.pos + sizeof(MwrChannelFrameHdr)
+    if has_first then
+        local _ = smem.copy((bw.buf as usize + bw.pos) as *u8, fpre as *const u8, sizeof(MwrFragPrefix))
+        bw.pos = bw.pos + sizeof(MwrFragPrefix)
+    end
+    if frag_len > 0 then
+        local _ = smem.copy((bw.buf as usize + bw.pos) as *u8, frag_data, frag_len as usize)
+        bw.pos = bw.pos + (frag_len as usize)
+    end
+    bw.frame_count = bw.frame_count + 1
+    return MWR_CH_OK
+end
+
+export function mwr_batch_add_ack_block(bw: *MwrBatchWriter, blk: *const MwrChannelAckBlock): i32
+    if blk.channel_id < 2 or blk.channel_id >= MWR_CHANNEL_COUNT then
+        return MWR_CH_ERR_INVAL
+    end
+    if blk.reserved0 ~= 0 then
+        return MWR_CH_ERR_INVAL
+    end
+    if bw.pos + sizeof(MwrChannelAckBlock) > bw.cap then
+        return MWR_CH_ERR_FULL
+    end
+    local _ = smem.copy((bw.buf as usize + bw.pos) as *u8, blk as *const u8, sizeof(MwrChannelAckBlock))
+    bw.pos = bw.pos + sizeof(MwrChannelAckBlock)
+    bw.batch_flags = bw.batch_flags | MWR_BF_HAS_CHAN_ACKS
+    bw.sealed_acks = 1
+    return MWR_CH_OK
+end
+
+export function mwr_batch_finish(bw: *MwrBatchWriter): usize
+    local hp: *MwrBatchHdr = bw.buf as *MwrBatchHdr
+    hp.frame_count = bw.frame_count
+    hp.batch_flags = bw.batch_flags
+    return bw.pos
+end
+
+// ---- Batch Unpacker ----
+
+export function mwr_batch_open(br: *MwrBatchReader, buf: *const u8, len: usize, out_hdr: *MwrBatchHdr): i32
+    if len < sizeof(MwrBatchHdr) then
+        return MWR_CH_ERR_TRUNC
+    end
+    local _ = smem.copy(out_hdr as *u8, buf, sizeof(MwrBatchHdr))
+    if (out_hdr.batch_flags & (0xFF - MWR_BF_KNOWN_MASK)) ~= 0 then
+        return MWR_CH_ERR_INVAL
+    end
+    br.buf = buf
+    br.len = len
+    br.pos = sizeof(MwrBatchHdr)
+    br.frames_left = out_hdr.frame_count
+    br.batch_flags = out_hdr.batch_flags
+    return MWR_CH_OK
+end
+
+// Returns 1 if a frame was decoded, 0 if no frames remain, < 0 on malformed/truncated batch.
+export function mwr_batch_next_frame(br: *MwrBatchReader, out_hdr: *MwrChannelFrameHdr, out_body_ptr: *u64): i32
+    if br.frames_left == 0 then
+        return 0
+    end
+    if br.pos + sizeof(MwrChannelFrameHdr) > br.len then
+        return MWR_CH_ERR_TRUNC
+    end
+    local _ = smem.copy(out_hdr as *u8, (br.buf as usize + br.pos) as *const u8, sizeof(MwrChannelFrameHdr))
+    if out_hdr.channel_id >= MWR_CHANNEL_COUNT then
+        return MWR_CH_ERR_INVAL
+    end
+    if (out_hdr.frame_flags & (0xFF - MWR_FF_KNOWN_MASK)) ~= 0 then
+        return MWR_CH_ERR_INVAL
+    end
+    br.pos = br.pos + sizeof(MwrChannelFrameHdr)
+    local blen: usize = out_hdr.body_len as usize
+    if br.pos + blen > br.len then
+        return MWR_CH_ERR_TRUNC
+    end
+    out_body_ptr.* = (br.buf as usize + br.pos) as u64
+    br.pos = br.pos + blen
+    br.frames_left = br.frames_left - 1
+    return 1
+end
+
+// Call after all frames have been read. Returns 1 if an ACK block was decoded, 0 if done, < 0 on error.
+export function mwr_batch_next_ack_block(br: *MwrBatchReader, out_blk: *MwrChannelAckBlock): i32
+    if br.frames_left ~= 0 then
+        return MWR_CH_ERR_INVAL
+    end
+    if (br.batch_flags & MWR_BF_HAS_CHAN_ACKS) == 0 then
+        if br.pos ~= br.len then
+            return MWR_CH_ERR_INVAL
+        end
+        return 0
+    end
+    if br.pos == br.len then
+        return 0
+    end
+    if br.pos + sizeof(MwrChannelAckBlock) > br.len then
+        return MWR_CH_ERR_TRUNC
+    end
+    local _ = smem.copy(out_blk as *u8, (br.buf as usize + br.pos) as *const u8, sizeof(MwrChannelAckBlock))
+    if out_blk.channel_id < 2 or out_blk.channel_id >= MWR_CHANNEL_COUNT then
+        return MWR_CH_ERR_INVAL
+    end
+    if out_blk.reserved0 ~= 0 then
+        return MWR_CH_ERR_INVAL
+    end
+    br.pos = br.pos + sizeof(MwrChannelAckBlock)
+    return 1
+end
+
+// ---- 32-Packet Selective ACK (SACK) Tracker ----
+
+export function mwr_sack_init(w: *MwrSackWindow)
+    w.cum_ack = 0
+    w.has_init = 0
+    w.sack_mask = 0
+    w.next_tx_seq = 1
+end
+
+// Records receipt of `seq` on a reliable channel (Ch 2..5).
+// Returns 1 if newly accepted, 0 if duplicate/stale, MWR_CH_ERR_OOB if > 32 ahead of cum_ack.
+export function mwr_sack_on_rx(w: *MwrSackWindow, seq: u16): i32
+    if w.has_init == 0 then
+        w.cum_ack = 0
+        w.has_init = 1
+        w.sack_mask = 0
+    end
+    local diff: i16 = (seq - w.cum_ack) as i16
+    if diff <= 0 then
+        return 0
+    end
+    if diff == 1 then
+        w.cum_ack = w.cum_ack + 1
+        w.sack_mask = w.sack_mask >> 1
+        while (w.sack_mask & 1) ~= 0 do
+            w.cum_ack = w.cum_ack + 1
+            w.sack_mask = w.sack_mask >> 1
+        end
+        return 1
+    end
+    if diff > 32 then
+        return MWR_CH_ERR_OOB
+    end
+    local bit_idx: u32 = (diff - 1) as u32
+    local mask: u32 = (1 as u32) << bit_idx
+    if (w.sack_mask & mask) ~= 0 then
+        return 0
+    end
+    w.sack_mask = w.sack_mask | mask
+    return 1
+end
+
+export function mwr_sack_make_block(w: *const MwrSackWindow, channel_id: u8, out_blk: *MwrChannelAckBlock)
+    out_blk.channel_id = channel_id
+    out_blk.reserved0 = 0
+    out_blk.cum_ack_seq = w.cum_ack
+    out_blk.sack_mask = w.sack_mask
+end
+
+// Inspects a received MwrChannelAckBlock against the sender's tx_highest_seq and
+// writes missing sequence numbers (needing retransmit) into out_seqs[0..max_out).
+export function mwr_sack_find_missing(blk: *const MwrChannelAckBlock, tx_highest_seq: u16, out_seqs: *u16, max_out: usize): usize
+    local count: usize = 0
+    local i: u32 = 0
+    while i < 32 do
+        local cand: u16 = blk.cum_ack_seq + 1 + (i as u16)
+        if mwr_seq_lt(tx_highest_seq, cand) then
+            break
+        end
+        local bit: u32 = (1 as u32) << i
+        if (blk.sack_mask & bit) == 0 then
+            if count < max_out then
+                out_seqs[count] = cand
+                count = count + 1
+            end
+        end
+        i = i + 1
+    end
+    return count
+end
+
+// ---- Bounded Fragmenter & Reassembler ----
+
+export function mwr_frag_calc_count(total_bytes: usize, max_chunk: usize): u16
+    if total_bytes == 0 or max_chunk == 0 then
+        return 0
+    end
+    local n: usize = (total_bytes + max_chunk - 1) / max_chunk
+    if n > (MWR_MAX_FRAGS_PER_MSG as usize) then
+        return 0
+    end
+    return n as u16
+end
+
+export function mwr_frag_reasm_init(r: *MwrFragReasm, data_buf: *u8, data_cap: usize)
+    local _ = smem.zero(r as *u8, sizeof(MwrFragReasm))
+    r.data_buf = data_buf
+    r.data_cap = data_cap
+end
+
+export function mwr_frag_reasm_reset(r: *MwrFragReasm)
+    local buf: *u8 = r.data_buf
+    local cap: usize = r.data_cap
+    local _ = smem.zero(r as *u8, sizeof(MwrFragReasm))
+    r.data_buf = buf
+    r.data_cap = cap
+end
+
+// Feeds a fragmented MwrChannelFrameHdr + body into the reassembler.
+// Returns 1 when all fragments are reassembled into r.data_buf[0..r.total_bytes),
+// 0 if accepted and awaiting more fragments, < 0 on error.
+export function mwr_frag_reasm_feed(r: *MwrFragReasm, fhdr: *const MwrChannelFrameHdr, body: *const u8): i32
+    if (fhdr.frame_flags & MWR_FF_IS_FRAGMENT) == 0 then
+        return MWR_CH_ERR_INVAL
+    end
+    local is_first: bool = (fhdr.frame_flags & MWR_FF_FRAG_FIRST) ~= 0
+    local payload_ptr: *const u8 = body
+    local payload_len: usize = fhdr.body_len as usize
+    local frag_idx: u16 = 0
+
+    if is_first then
+        if payload_len < sizeof(MwrFragPrefix) then
+            return MWR_CH_ERR_TRUNC
+        end
+        local pre: MwrFragPrefix
+        local _ = smem.copy(&pre as *u8, body, sizeof(MwrFragPrefix))
+        if pre.frag_count == 0 or pre.frag_count > MWR_MAX_FRAGS_PER_MSG then
+            return MWR_CH_ERR_INVAL
+        end
+        if pre.total_bytes == 0 or pre.total_bytes > MWR_MAX_BULK_MSG_SIZE then
+            return MWR_CH_ERR_OOB
+        end
+        if (pre.total_bytes as usize) > r.data_cap then
+            return MWR_CH_ERR_OOB
+        end
+        payload_ptr = (body as usize + sizeof(MwrFragPrefix)) as *const u8
+        payload_len = payload_len - sizeof(MwrFragPrefix)
+
+        if r.active == 0 then
+            r.active = 1
+            r.msg_id = pre.msg_id
+            r.base_seq = fhdr.chan_seq
+            r.frag_count = pre.frag_count
+            r.total_bytes = pre.total_bytes
+            r.frags_rx = 0
+            r.channel_id = fhdr.channel_id
+            r.opcode = fhdr.opcode
+            if (fhdr.frame_flags & MWR_FF_ZSTD_BULK) ~= 0 then
+                r.is_zstd = 1
+            else
+                r.is_zstd = 0
+            end
+            if pre.frag_count == 1 then
+                if payload_len ~= (pre.total_bytes as usize) then
+                    return MWR_CH_ERR_INVAL
+                end
+                r.chunk_size = payload_len as u32
+            else
+                if payload_len == 0 then
+                    return MWR_CH_ERR_INVAL
+                end
+                r.chunk_size = payload_len as u32
+            end
+            local _ = smem.zero(&r.bitmap[0] as *u8, 512)
+        else
+            if pre.msg_id ~= r.msg_id or pre.frag_count ~= r.frag_count or pre.total_bytes ~= r.total_bytes then
+                return MWR_CH_ERR_INVAL
+            end
+        end
+        frag_idx = 0
+    else
+        if r.active == 0 then
+            return MWR_CH_ERR_INVAL
+        end
+        if fhdr.channel_id ~= r.channel_id then
+            return MWR_CH_ERR_INVAL
+        end
+        local delta: i16 = (fhdr.chan_seq - r.base_seq) as i16
+        if delta < 0 or (delta as u16) >= r.frag_count then
+            return MWR_CH_ERR_OOB
+        end
+        frag_idx = delta as u16
+    end
+
+    // Deduplicate via 4096-bit bitmap
+    local word: usize = (frag_idx >> 6) as usize
+    local bit: u64 = (1 as u64) << ((frag_idx & 63) as u64)
+    if (r.bitmap[word] & bit) ~= 0 then
+        return MWR_CH_ERR_DUP
+    end
+
+    // Compute exact destination offset & verify bounds
+    local dst_off: usize = (frag_idx as usize) * (r.chunk_size as usize)
+    if frag_idx + 1 < r.frag_count then
+        if payload_len ~= (r.chunk_size as usize) then
+            return MWR_CH_ERR_INVAL
+        end
+    else
+        if dst_off + payload_len ~= (r.total_bytes as usize) then
+            return MWR_CH_ERR_INVAL
+        end
+    end
+    if dst_off + payload_len > r.data_cap then
+        return MWR_CH_ERR_OOB
+    end
+
+    if payload_len > 0 then
+        local _ = smem.copy((r.data_buf as usize + dst_off) as *u8, payload_ptr, payload_len)
+    end
+    r.bitmap[word] = r.bitmap[word] | bit
+    r.frags_rx = r.frags_rx + 1
+
+    if r.frags_rx == r.frag_count then
+        return 1
+    end
+    return 0
+end
+
+end
