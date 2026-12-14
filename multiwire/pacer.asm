@@ -62,9 +62,9 @@ contract mwr_pacer_on_ack
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
 end
-// hydro: function mwr_pacer_on_loss(st: *MwrCongestionState, pkt_seq: u32, lost_bytes: u32)
+// hydro: function mwr_pacer_on_loss(st: *MwrCongestionState, pkt_seq: u32, highest_sent_seq: u32, lost_bytes: u32)
 contract mwr_pacer_on_loss
-    inputs    abi.arg0, abi.arg1, abi.arg2
+    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
     outputs   none
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
@@ -235,7 +235,7 @@ mwr_pacer_on_ack:
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u64, l3: u64, l4: u64, l5: u64, l7: u64, l8: u64, l11: u64, l12: u64, l13: u64, l14: u64, e0: u64, e1: u64), align 16
+        frame save abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u64, l3: u64, l4: u64, l6: u64, l8: u64, l9: u64, l10: u64, l11: u64, l13: u64, l14: u64, l15: u64, l16: u64, e0: u64, e1: u64), align 16
             r_s0 := a0
             r_s2 := a1
             r_s2:32 := r_s2:32
@@ -258,36 +258,41 @@ mwr_pacer_on_ack:
             t0:32 := t0:32
             mem32[r_s0 + 8] = t0
             end
-            t0 = mem64[stack + frame.l4]
-            t0:32 := t0:32
-            t0 <<= 4
-            t0:32 := t0:32
-            mem64[stack + frame.l5] = t0
-            r_s1 = 1000
-            t0 = mem64[stack + frame.l2]
-            t1 = mem64[stack + frame.l5]
-            if t0 >u t1 then
-            t0 = mem64[stack + frame.l2]
-            t1 = mem64[stack + frame.l5]
-            t0 -= t1
-            t0:32 := t0:32
-            r_s1 := t0
-            if r_s1 <u 1000 then
-            r_s1 = 1000
-            end
+            r_s3 = mem64[stack + frame.l2]
+            if r_s3 <u 1000 then
+            r_s3 = 1000
             end
             t0 = mem32[r_s0 + 16]
             if t0 == 0 then
                 goto .L1
             end
             t0 = mem32[r_s0 + 16]
-            if r_s1 >=u t0 then
+            if r_s3 >=u t0 then
                 goto .L0
             end
             .L1:
-            t0 := r_s1
+            t0 := r_s3
             mem32[r_s0 + 16] = t0
             .L0:
+            t0 = mem64[stack + frame.l4]
+            t0:32 := t0:32
+            t0 <<= 4
+            t0:32 := t0:32
+            mem64[stack + frame.l6] = t0
+            t0 = mem32[r_s0 + 16]
+            r_s1 := t0
+            t0 = mem64[stack + frame.l6]
+            if r_s3 >u t0 then
+            t0 := r_s3
+            t1 = mem64[stack + frame.l6]
+            t0 -= t1
+            t0:32 := t0:32
+            mem64[stack + frame.l8] = t0
+            t0 = mem64[stack + frame.l8]
+            if t0 >u r_s1 then
+            r_s1 = mem64[stack + frame.l8]
+            end
+            end
             t0 = mem32[r_s0 + 20]
             if t0 == 0 then
             t0 := r_s1
@@ -297,13 +302,13 @@ mwr_pacer_on_ack:
             mem32[r_s0 + 24] = t0
             else
             t0 = 0
-            mem64[stack + frame.l7] = t0
+            mem64[stack + frame.l9] = t0
             t0 = mem32[r_s0 + 20]
             if t0 >=u r_s1 then
             t0 = mem32[r_s0 + 20]
             t0 -= r_s1
             t0:32 := t0:32
-            mem64[stack + frame.l7] = t0
+            mem64[stack + frame.l9] = t0
             else
             t0 := r_s1
             mem64[stack + frame.e0] = t0
@@ -312,13 +317,13 @@ mwr_pacer_on_ack:
             t0 = mem64[stack + frame.e0]
             t0 -= t1
             t0:32 := t0:32
-            mem64[stack + frame.l7] = t0
+            mem64[stack + frame.l9] = t0
             end
             t0 = mem32[r_s0 + 24]
             t1 = 3
             t0 *= t1
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l7]
+            t0 = mem64[stack + frame.l9]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             t0 += t1
@@ -337,17 +342,20 @@ mwr_pacer_on_ack:
             t0:32 := t0:32
             mem32[r_s0 + 20] = t0
             end
+            if r_s2 == 0 then
+            goto .ret
+            end
             t0 = mem64[stack + frame.l3]
-            mem64[stack + frame.l8] = t0
-            t0 = mem64[stack + frame.l8]
+            mem64[stack + frame.l10] = t0
+            t0 = mem64[stack + frame.l10]
             if t0 <u 1000 then
             t0 = 1000
-            mem64[stack + frame.l8] = t0
+            mem64[stack + frame.l10] = t0
             end
             t0 := r_s2
             movi @t1, 1000000
             t0 *= t1
-            t1 = mem64[stack + frame.l8]
+            t1 = mem64[stack + frame.l10]
             if t1 == 0 then
                 t0 = 0
             else
@@ -360,22 +368,27 @@ mwr_pacer_on_ack:
                     udiv @t0, @t0, @t1
                 end
             end
-            r_s4 := t0
+            mem64[stack + frame.l11] = t0
+            t0 = mem64[stack + frame.l11]
+            mem64[stack + frame.e0] = t0
             movi @t0, 10485760
-            if r_s4 >u t0 then
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            if t0 >u t1 then
             movi @t0, 10485760
-            r_s4 := t0
+            mem64[stack + frame.l11] = t0
             end
             t0 = mem32[r_s0 + 28]
             if t0 == 0 then
-            t0 := r_s4
+            t0 = mem64[stack + frame.l11]
             t0:32 := t0:32
             mem32[r_s0 + 28] = t0
             else
             t0 = mem32[r_s0 + 28]
             t1 = 7
             t0 *= t1
-            t0 += r_s4
+            t1 = mem64[stack + frame.l11]
+            t0 += t1
             t0 >>= 3
             t0:32 := t0:32
             mem32[r_s0 + 28] = t0
@@ -396,18 +409,18 @@ mwr_pacer_on_ack:
                     udiv @t0, @t0, @t1
                 end
             end
-            r_s3 := t0
+            r_s4 := t0
             t0 = 32768
-            if r_s3 <u t0 then
+            if r_s4 <u t0 then
             t0 = 32768
-            r_s3 := t0
+            r_s4 := t0
             end
             movi @t0, 10485760
-            if r_s3 >u t0 then
+            if r_s4 >u t0 then
             movi @t0, 10485760
-            r_s3 := t0
+            r_s4 := t0
             end
-            t0 := r_s3
+            t0 := r_s4
             t0:32 := t0:32
             mem32[r_s0 + 12] = t0
             t0 = mem32[r_s0]
@@ -422,23 +435,23 @@ mwr_pacer_on_ack:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             t0 += t1
-            mem64[stack + frame.l11] = t0
-            t0 = mem64[stack + frame.l11]
+            mem64[stack + frame.l13] = t0
+            t0 = mem64[stack + frame.l13]
             movi @t1, 1073741823
             if t0 >u t1 then
             movi @t0, 1073741823
-            mem64[stack + frame.l11] = t0
+            mem64[stack + frame.l13] = t0
             end
-            t0 = mem64[stack + frame.l11]
+            t0 = mem64[stack + frame.l13]
             t0:32 := t0:32
             mem32[r_s0] = t0
             else
             t0 = mem32[r_s0]
-            mem64[stack + frame.l12] = t0
-            t0 = mem64[stack + frame.l12]
+            mem64[stack + frame.l14] = t0
+            t0 = mem64[stack + frame.l14]
             if t0 == 0 then
             t0 = 4800
-            mem64[stack + frame.l12] = t0
+            mem64[stack + frame.l14] = t0
             end
             t0 := r_s2
             mem64[stack + frame.e0] = t0
@@ -446,7 +459,7 @@ mwr_pacer_on_ack:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             t0 *= t1
-            t1 = mem64[stack + frame.l12]
+            t1 = mem64[stack + frame.l14]
             if t1 == 0 then
                 t0 = 0
             else
@@ -459,23 +472,23 @@ mwr_pacer_on_ack:
                     udiv @t0, @t0, @t1
                 end
             end
-            mem64[stack + frame.l13] = t0
-            t0 = mem64[stack + frame.l13]
+            mem64[stack + frame.l15] = t0
+            t0 = mem64[stack + frame.l15]
             if t0 == 0 then
             t0 = 1
-            mem64[stack + frame.l13] = t0
+            mem64[stack + frame.l15] = t0
             end
             t0 = mem32[r_s0]
-            t1 = mem64[stack + frame.l13]
+            t1 = mem64[stack + frame.l15]
             t0 += t1
-            mem64[stack + frame.l14] = t0
-            t0 = mem64[stack + frame.l14]
+            mem64[stack + frame.l16] = t0
+            t0 = mem64[stack + frame.l16]
             movi @t1, 1073741823
             if t0 >u t1 then
             movi @t0, 1073741823
-            mem64[stack + frame.l14] = t0
+            mem64[stack + frame.l16] = t0
             end
-            t0 = mem64[stack + frame.l14]
+            t0 = mem64[stack + frame.l16]
             t0:32 := t0:32
             mem32[r_s0] = t0
             end
@@ -491,36 +504,60 @@ mwr_pacer_on_loss:
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64), align 16
+        frame save abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u64, l4: u64, l5: u64, e0: u64), align 16
             r_s0 := a0
-            r_s3 := a1
-            r_s3:32 := r_s3:32
-            r_s4 := a2
+            r_s4 := a1
             r_s4:32 := r_s4:32
+            t0 := a2
+            t0:32 := t0:32
+            mem64[stack + frame.l2] = t0
+            r_s3 := a3
+            r_s3:32 := r_s3:32
             t0 = mem32[r_s0 + 8]
-            if r_s4 >=u t0 then
+            if r_s3 >=u t0 then
             t0 = 0
             mem32[r_s0 + 8] = t0
             else
             t0 = mem32[r_s0 + 8]
-            t0 -= r_s4
+            t0 -= r_s3
             t0:32 := t0:32
             mem32[r_s0 + 8] = t0
             end
             t0 = mem32[r_s0 + 44]
+            t1 = 0
+            if t0 == t1 then
+                t0 = 1
+            else
+                t0 = 0
+            end
+            mem64[stack + frame.l4] = t0
+            t0 = mem32[r_s0 + 44]
+            movi @t1, 4294967295
+            if t0 <u t1 then
+            t0 = mem32[r_s0 + 44]
             t0 += 1
             t0:32 := t0:32
             mem32[r_s0 + 44] = t0
+            end
+            t0 := r_s4
+            mem64[stack + frame.e0] = t0
             t0 = mem32[r_s0 + 40]
-            if t0 == 0 then
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            t0 -= t1
+            t0:32 := t0:32
+            t0 = sext32(t0)
+            mem64[stack + frame.l5] = t0
+            t0 = mem64[stack + frame.l4]
+            if t0 ~= 0 then
                 goto .L3
             end
-            t0 = mem32[r_s0 + 40]
-            if r_s3 <=u t0 then
+            t0 = mem64[stack + frame.l5]
+            if t0 <=s 0 then
                 goto .L2
             end
             .L3:
-            t0 := r_s3
+            t0 = mem64[stack + frame.l2]
             mem32[r_s0 + 40] = t0
             t0 = mem32[r_s0 + 16]
             r_s2 := t0
@@ -601,5 +638,5 @@ end
 
 // @hydro-provenance v1
 // @hydro-tool ver=0.1.0 commit=dev blake3=5abb370a78a4aa33746612c852d2134ac341ed4f0044608e4f542262660ee4b0 target=portable
-// @hydro-input kind=hydro path=pacer.hydro ver=1.0.0 blake3=2ae2676a13c6fc17846eb3640fa96c755f4ed16bbe9cb0b5def67f69026240ba
+// @hydro-input kind=hydro path=pacer.hydro ver=1.0.0 blake3=db61653e7e70179cace6458dd33ac347e50b0e460eaaf6d80066575b9b434953
 // @hydro-provenance-end

@@ -137,7 +137,7 @@ bitw_write_bits:
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u64, l2: u64, l3: u64, l7: u64, l9: u64, l10: u64, e0: u64, e1: u64, e2: u64), align 16
+        frame save abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u64, l2: u64, l3: u64, l4: u64, l8: u64, l10: u64, l11: u64, e0: u64, e1: u64, e2: u64), align 16
             r_s0 := a0
             mem64[stack + frame.l1] = a1
             t0 := a2
@@ -180,21 +180,26 @@ bitw_write_bits:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             t0 -= t1
+            mem64[stack + frame.l3] = t0
+            t0 = mem64[stack + frame.l3]
+            if t0 <=u 8 then
+            t0 = mem64[stack + frame.l3]
             t0 <<= 3
             mem64[stack + frame.e0] = t0
             t0 = mem8[r_s0 + 24]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             t0 -= t1
-            mem64[stack + frame.l3] = t0
+            mem64[stack + frame.l4] = t0
             t0 = mem64[stack + frame.l2]
-            t1 = mem64[stack + frame.l3]
+            t1 = mem64[stack + frame.l4]
             if t0 >u t1 then
             t0 = 1
             mem8[r_s0 + 25] = t0
             t0 = 0
             r0 := t0
             goto .ret
+            end
             end
             r_s4 = mem64[stack + frame.l1]
             r_s3 = mem64[stack + frame.l2]
@@ -208,11 +213,11 @@ bitw_write_bits:
             t0 = 8
             t0 -= r_s1
             t0:32 := t0:32
-            mem64[stack + frame.l7] = t0
+            mem64[stack + frame.l8] = t0
             r_s2 := r_s3
-            t0 = mem64[stack + frame.l7]
+            t0 = mem64[stack + frame.l8]
             if r_s2 >u t0 then
-            r_s2 = mem64[stack + frame.l7]
+            r_s2 = mem64[stack + frame.l8]
             end
             t0 = 1
             mem64[stack + frame.e0] = t0
@@ -244,12 +249,12 @@ bitw_write_bits:
                 t0 <<= 1
             end
             t0 -= 1
-            mem64[stack + frame.l9] = t0
+            mem64[stack + frame.l10] = t0
             t0 := r_s4
-            t1 = mem64[stack + frame.l9]
+            t1 = mem64[stack + frame.l10]
             t0 &= t1
             t0 = zext8(t0)
-            mem64[stack + frame.l10] = t0
+            mem64[stack + frame.l11] = t0
             if r_s1 == 0 then
             t0 = mem64[r_s0]
             mem64[stack + frame.e0] = t0
@@ -257,7 +262,7 @@ bitw_write_bits:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l10]
+            t0 = mem64[stack + frame.l11]
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
             else
@@ -274,7 +279,7 @@ bitw_write_bits:
             t0 += t1
             t0 = mem8[t0]
             mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.l10]
+            t0 = mem64[stack + frame.l11]
             mem64[stack + frame.e2] = t0
             t0 := r_s1
             t0 = zext8(t0)
@@ -510,8 +515,8 @@ bitr_bits_remaining:
         let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0
-        frame save abi.s0, locals(e0: u64), align 16
+        let r_s0 @ abi.s0, r_s1 @ abi.s1
+        frame save abi.s0, abi.s1, locals(e0: u64), align 16
             r_s0 := a0
             t0 = mem8[r_s0 + 25]
             if t0 ~= 0 then
@@ -536,6 +541,14 @@ bitr_bits_remaining:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             t0 -= t1
+            r_s1 := t0
+            movi @t0, 2305843009213693951
+            if r_s1 >=u t0 then
+            movi @t0, 18446744073709551615
+            r0 := t0
+            goto .ret
+            end
+            t0 := r_s1
             t0 <<= 3
             mem64[stack + frame.e0] = t0
             t0 = mem8[r_s0 + 24]
@@ -555,7 +568,7 @@ bitr_read_bits:
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u64, l2: u64, l3: u64, l7: u64, l9: u64, l10: u64, l11: u64, e0: u64, e1: u64), align 16
+        frame save abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u64, l2: u64, l3: u64, l4: u64, l8: u64, l10: u64, l11: u64, l12: u64, e0: u64, e1: u64), align 16
             r_s0 := a0
             t0 := a1
             t0:32 := t0:32
@@ -603,15 +616,19 @@ bitr_read_bits:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             t0 -= t1
+            mem64[stack + frame.l2] = t0
+            t0 = mem64[stack + frame.l2]
+            if t0 <=u 8 then
+            t0 = mem64[stack + frame.l2]
             t0 <<= 3
             mem64[stack + frame.e0] = t0
             t0 = mem8[r_s0 + 24]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             t0 -= t1
-            mem64[stack + frame.l2] = t0
+            mem64[stack + frame.l3] = t0
             t0 = mem64[stack + frame.l1]
-            t1 = mem64[stack + frame.l2]
+            t1 = mem64[stack + frame.l3]
             if t0 >u t1 then
             t0 = 1
             mem8[r_s0 + 25] = t0
@@ -622,8 +639,9 @@ bitr_read_bits:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
+            end
             t0 = 0
-            mem64[stack + frame.l3] = t0
+            mem64[stack + frame.l4] = t0
             r_s4 = 0
             r_s3 = mem64[stack + frame.l1]
             .L11:
@@ -636,11 +654,11 @@ bitr_read_bits:
             t0 = 8
             t0 -= r_s1
             t0:32 := t0:32
-            mem64[stack + frame.l7] = t0
+            mem64[stack + frame.l8] = t0
             r_s2 := r_s3
-            t0 = mem64[stack + frame.l7]
+            t0 = mem64[stack + frame.l8]
             if r_s2 >u t0 then
-            r_s2 = mem64[stack + frame.l7]
+            r_s2 = mem64[stack + frame.l8]
             end
             t0 = 1
             mem64[stack + frame.e0] = t0
@@ -672,15 +690,15 @@ bitr_read_bits:
                 t0 <<= 1
             end
             t0 -= 1
-            mem64[stack + frame.l9] = t0
+            mem64[stack + frame.l10] = t0
             t0 = mem64[r_s0]
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s0 + 16]
             t1 = mem64[stack + frame.e0]
             t0 += t1
             t0 = mem8[t0]
-            mem64[stack + frame.l10] = t0
-            t0 = mem64[stack + frame.l10]
+            mem64[stack + frame.l11] = t0
+            t0 = mem64[stack + frame.l11]
             mem64[stack + frame.e0] = t0
             t0 := r_s1
             t0 = zext8(t0)
@@ -707,12 +725,12 @@ bitr_read_bits:
             if t1 >=u 1 then
                 t0 >>= 1
             end
-            t1 = mem64[stack + frame.l9]
+            t1 = mem64[stack + frame.l10]
             t0 &= t1
-            mem64[stack + frame.l11] = t0
-            t0 = mem64[stack + frame.l3]
+            mem64[stack + frame.l12] = t0
+            t0 = mem64[stack + frame.l4]
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l11]
+            t0 = mem64[stack + frame.l12]
             mem64[stack + frame.e1] = t0
             t0 := r_s4
             t1 := t0
@@ -744,7 +762,7 @@ bitr_read_bits:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             t0 |= t1
-            mem64[stack + frame.l3] = t0
+            mem64[stack + frame.l4] = t0
             t0 := r_s4
             t0 += r_s2
             t0:32 := t0:32
@@ -770,7 +788,7 @@ bitr_read_bits:
             end
             goto .L11
             .L12:
-            t0 = mem64[stack + frame.l3]
+            t0 = mem64[stack + frame.l4]
             mem64[stack + frame.e0] = t0
             t0 = 1
             r1 := t0
@@ -942,5 +960,5 @@ end
 
 // @hydro-provenance v1
 // @hydro-tool ver=0.1.0 commit=dev blake3=5abb370a78a4aa33746612c852d2134ac341ed4f0044608e4f542262660ee4b0 target=portable
-// @hydro-input kind=hydro path=bitpack.hydro ver=1.0.0 blake3=dc703b3585a7a2daf77a7d31d3a2da9116357e2caa63a02e1a98120a45edd0d5
+// @hydro-input kind=hydro path=bitpack.hydro ver=1.0.0 blake3=12e2f51ed237ff46f980e413ec83bcfb921cf45d8d76599bc598d0be431daa95
 // @hydro-provenance-end

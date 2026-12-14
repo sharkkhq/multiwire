@@ -99,18 +99,23 @@ export function mwr_pacer_on_ack(st: *MwrCongestionState, acked_bytes: u32, raw_
         st.inflight_bytes = st.inflight_bytes - acked_bytes
     end
 
-    // Adjust RTT by subtracting peer dwell time (16 us units)
-    local dwell_us: u32 = (tx_delay_us16 as u32) * 16
-    local rtt: u32 = 1000
-    if raw_rtt_us > dwell_us then
-        rtt = raw_rtt_us - dwell_us
-        if rtt < 1000 then
-            rtt = 1000
-        end
+    // RFC 9002: update min_rtt from raw_rtt BEFORE subtracting peer dwell time,
+    // and clamp adjusted RTT >= min_rtt so spoofed tx_delay_us16 cannot poison min_rtt/srtt.
+    local raw_rtt: u32 = raw_rtt_us
+    if raw_rtt < 1000 then
+        raw_rtt = 1000
+    end
+    if st.min_rtt_us == 0 or raw_rtt < st.min_rtt_us then
+        st.min_rtt_us = raw_rtt
     end
 
-    if st.min_rtt_us == 0 or rtt < st.min_rtt_us then
-        st.min_rtt_us = rtt
+    local dwell_us: u32 = (tx_delay_us16 as u32) * 16
+    local rtt: u32 = st.min_rtt_us
+    if raw_rtt > dwell_us then
+        local adj: u32 = raw_rtt - dwell_us
+        if adj > rtt then
+            rtt = adj
+        end
     end
 
     // RFC 6298 SRTT / RTTVAR
@@ -126,6 +131,11 @@ export function mwr_pacer_on_ack(st: *MwrCongestionState, acked_bytes: u32, raw_
         end
         st.rttvar_us = (((st.rttvar_us as u64) * 3 + (diff as u64)) >> 2) as u32
         st.srtt_us = (((st.srtt_us as u64) * 7 + (rtt as u64)) >> 3) as u32
+    end
+
+    // Zero-byte ACKs must not corrupt BWE or inflate cwnd
+    if acked_bytes == 0 then
+        return
     end
 
     // Westwood+ low-pass filtered bandwidth estimate
@@ -177,17 +187,23 @@ export function mwr_pacer_on_ack(st: *MwrCongestionState, acked_bytes: u32, raw_
     end
 end
 
-export function mwr_pacer_on_loss(st: *MwrCongestionState, pkt_seq: u32, lost_bytes: u32)
+export function mwr_pacer_on_loss(st: *MwrCongestionState, pkt_seq: u32, highest_sent_seq: u32, lost_bytes: u32)
     if lost_bytes >= st.inflight_bytes then
         st.inflight_bytes = 0
     else
         st.inflight_bytes = st.inflight_bytes - lost_bytes
     end
-    st.loss_count_win = st.loss_count_win + 1
+    local first_loss: bool = (st.loss_count_win == 0)
+    if st.loss_count_win < 0xFFFFFFFF then
+        st.loss_count_win = st.loss_count_win + 1
+    end
 
-    // Only react once per loss recovery epoch
-    if st.loss_epoch_seq == 0 or pkt_seq > st.loss_epoch_seq then
-        st.loss_epoch_seq = pkt_seq
+    // Wraparound-safe serial comparison: react once per loss recovery epoch,
+    // anchoring loss_epoch_seq to highest_sent_seq so ascending losses in the
+    // same flight never trigger repeated reductions.
+    local seq_diff: i32 = (pkt_seq - st.loss_epoch_seq) as i32
+    if first_loss or seq_diff > 0 then
+        st.loss_epoch_seq = highest_sent_seq
         local rtt_use: u64 = st.min_rtt_us as u64
         if rtt_use == 0 then
             rtt_use = 50000

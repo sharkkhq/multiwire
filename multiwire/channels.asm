@@ -97,7 +97,9 @@ struct MwrBatchReader, layout=c
     pos: u64 // hydro: usize
     frames_left: u8
     batch_flags: u8
-    _pad: u8[6] // hydro: [6]u8
+    acks_seen_mask: u8
+    acks_read: u8
+    _pad: u8[4] // hydro: [4]u8
 end
 assert MwrBatchReader.SIZE == 32
 assert MwrBatchReader.buf == 0
@@ -105,12 +107,13 @@ assert MwrBatchReader.len == 8
 assert MwrBatchReader.pos == 16
 assert MwrBatchReader.frames_left == 24
 assert MwrBatchReader.batch_flags == 25
-assert MwrBatchReader._pad == 26
+assert MwrBatchReader.acks_seen_mask == 26
+assert MwrBatchReader.acks_read == 27
+assert MwrBatchReader._pad == 28
 
 struct MwrSackWindow, layout=c
     cum_ack: u16
-    has_init: u8
-    _pad0: u8
+    _pad0: u16
     sack_mask: u32
     next_tx_seq: u16
     _pad1: u16
@@ -118,8 +121,7 @@ struct MwrSackWindow, layout=c
 end
 assert MwrSackWindow.SIZE == 16
 assert MwrSackWindow.cum_ack == 0
-assert MwrSackWindow.has_init == 2
-assert MwrSackWindow._pad0 == 3
+assert MwrSackWindow._pad0 == 2
 assert MwrSackWindow.sack_mask == 4
 assert MwrSackWindow.next_tx_seq == 8
 assert MwrSackWindow._pad1 == 10
@@ -252,9 +254,9 @@ contract mwr_sack_make_block
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
 end
-// hydro: function mwr_sack_find_missing(blk: *const MwrChannelAckBlock, tx_highest_seq: u16, out_seqs: *u16, max_out: usize): usize
+// hydro: function mwr_sack_find_missing(blk: *const MwrChannelAckBlock, tx_una_seq: u16, tx_highest_seq: u16, out_seqs: *u16, max_out: usize): usize
 contract mwr_sack_find_missing
-    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
     outputs   abi.ret0
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
@@ -435,10 +437,19 @@ mwr_batch_add_frame:
             r_s2 := a2
             t0 = mem8[r_s0 + 26]
             if t0 ~= 0 then
+                goto .L3
+            end
+            t0 = mem8[r_s0 + 25]
+            t1 = 4
+            t0 &= t1
+            if t0 == 0 then
+                goto .L2
+            end
+            .L3:
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
-            end
+            .L2:
             t0 = mem8[r_s1]
             if t0 >=u 6 then
             movi @t0, 18446744073709551615
@@ -457,6 +468,24 @@ mwr_batch_add_frame:
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
+            end
+            t0 = mem8[r_s1 + 1]
+            t1 = 1
+            t0 &= t1
+            if t0 == 0 then
+            t0 = mem8[r_s1 + 1]
+            if t0 ~= 0 then
+            movi @t0, 18446744073709551615
+            r0 := t0
+            goto .ret
+            end
+            else
+            t0 = mem8[r_s1]
+            if t0 <u 2 then
+            movi @t0, 18446744073709551615
+            r0 := t0
+            goto .ret
+            end
             end
             t0 = mem8[r_s0 + 24]
             if t0 == 255 then
@@ -548,16 +577,32 @@ mwr_batch_add_frag_frame:
             r_s2 = zext16(r_s2)
             t0 = mem8[r_s0 + 26]
             if t0 ~= 0 then
+                goto .L5
+            end
+            t0 = mem8[r_s0 + 25]
+            t1 = 4
+            t0 &= t1
+            if t0 == 0 then
+                goto .L4
+            end
+            .L5:
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
+            .L4:
+            t0 = mem8[r_s1]
+            if t0 <u 2 then
+                goto .L7
             end
             t0 = mem8[r_s1]
-            if t0 >=u 6 then
+            if t0 <u 6 then
+                goto .L6
+            end
+            .L7:
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
-            end
+            .L6:
             t0 = mem8[r_s1 + 1]
             mem64[stack + frame.e0] = t0
             t0 = 255
@@ -738,17 +783,17 @@ mwr_batch_add_ack_block:
             r_s1 := a1
             t0 = mem8[r_s1]
             if t0 <u 2 then
-                goto .L3
+                goto .L9
             end
             t0 = mem8[r_s1]
             if t0 <u 6 then
-                goto .L2
+                goto .L8
             end
-            .L3:
+            .L9:
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
-            .L2:
+            .L8:
             t0 = mem8[r_s1 + 1]
             if t0 ~= 0 then
             movi @t0, 18446744073709551615
@@ -854,6 +899,20 @@ mwr_batch_open:
             r0 := t0
             goto .ret
             end
+            t0 = mem8[r_s1 + 13]
+            t1 = 4
+            t0 &= t1
+            if t0 == 0 then
+                goto .L10
+            end
+            t0 = mem8[r_s1 + 12]
+            if t0 == 0 then
+                goto .L10
+            end
+            movi @t0, 18446744073709551615
+            r0 := t0
+            goto .ret
+            .L10:
             t0 := r_s2
             mem64[r_s0] = t0
             t0 := r_s3
@@ -864,6 +923,10 @@ mwr_batch_open:
             mem8[r_s0 + 24] = t0
             t0 = mem8[r_s1 + 13]
             mem8[r_s0 + 25] = t0
+            t0 = 0
+            mem8[r_s0 + 26] = t0
+            t0 = 0
+            mem8[r_s0 + 27] = t0
             t0 = 0
             r0 := t0
         .ret:
@@ -884,6 +947,24 @@ mwr_batch_next_frame:
             r_s3 := a2
             t0 = mem8[r_s0 + 24]
             if t0 == 0 then
+            t0 = mem8[r_s0 + 25]
+            t1 = 8
+            t0 &= t1
+            if t0 ~= 0 then
+                goto .L11
+            end
+            t0 = mem64[r_s0 + 16]
+            mem64[stack + frame.e0] = t0
+            t0 = mem64[r_s0 + 8]
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            if t0 == t1 then
+                goto .L11
+            end
+            movi @t0, 18446744073709551615
+            r0 := t0
+            goto .ret
+            .L11:
             t0 = 0
             r0 := t0
             goto .ret
@@ -931,6 +1012,24 @@ mwr_batch_next_frame:
             r0 := t0
             goto .ret
             end
+            t0 = mem8[r_s1 + 1]
+            t1 = 1
+            t0 &= t1
+            if t0 == 0 then
+            t0 = mem8[r_s1 + 1]
+            if t0 ~= 0 then
+            movi @t0, 18446744073709551615
+            r0 := t0
+            goto .ret
+            end
+            else
+            t0 = mem8[r_s1]
+            if t0 <u 2 then
+            movi @t0, 18446744073709551615
+            r0 := t0
+            goto .ret
+            end
+            end
             t0 = mem64[r_s0 + 16]
             t0 += 8
             mem64[r_s0 + 16] = t0
@@ -974,8 +1073,8 @@ mwr_batch_next_ack_block:
         let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1
-        frame save abi.lr, abi.s0, abi.s1, locals(l2: u64, e0: u64), align 16
+        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(l2: u64, e0: u64), align 16
             r_s0 := a0
             r_s1 := a1
             t0 = mem8[r_s0 + 24]
@@ -1008,6 +1107,12 @@ mwr_batch_next_ack_block:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
+            t0 = mem8[r_s0 + 27]
+            if t0 == 0 then
+            movi @t0, 18446744073709551615
+            r0 := t0
+            goto .ret
+            end
             t0 = 0
             r0 := t0
             goto .ret
@@ -1038,23 +1143,65 @@ mwr_batch_next_ack_block:
             mem64[stack + frame.l2] = t0
             t0 = mem8[r_s1]
             if t0 <u 2 then
-                goto .L5
+                goto .L13
             end
             t0 = mem8[r_s1]
             if t0 <u 6 then
-                goto .L4
+                goto .L12
             end
-            .L5:
+            .L13:
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
-            .L4:
+            .L12:
             t0 = mem8[r_s1 + 1]
             if t0 ~= 0 then
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             end
+            t0 = 1
+            t0 = zext8(t0)
+            mem64[stack + frame.e0] = t0
+            t0 = mem8[r_s1]
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            t1 &= 31
+            if t1 >=u 16 then
+                t0 <<= 16
+                t1 -= 16
+            end
+            if t1 >=u 8 then
+                t0 <<= 8
+                t1 -= 8
+            end
+            if t1 >=u 4 then
+                t0 <<= 4
+                t1 -= 4
+            end
+            if t1 >=u 2 then
+                t0 <<= 2
+                t1 -= 2
+            end
+            if t1 >=u 1 then
+                t0 <<= 1
+            end
+            t0 = zext8(t0)
+            r_s2 := t0
+            t0 = mem8[r_s0 + 26]
+            t0 &= r_s2
+            if t0 ~= 0 then
+            movi @t0, 18446744073709551615
+            r0 := t0
+            goto .ret
+            end
+            t0 = mem8[r_s0 + 26]
+            t0 |= r_s2
+            mem8[r_s0 + 26] = t0
+            t0 = mem8[r_s0 + 27]
+            t0 += 1
+            t0 = zext8(t0)
+            mem8[r_s0 + 27] = t0
             t0 = mem64[r_s0 + 16]
             t0 += 8
             mem64[r_s0 + 16] = t0
@@ -1077,8 +1224,6 @@ mwr_sack_init:
             t0 = 0
             mem16[r_s0] = t0
             t0 = 0
-            mem8[r_s0 + 2] = t0
-            t0 = 0
             mem32[r_s0 + 4] = t0
             t0 = 1
             mem16[r_s0 + 8] = t0
@@ -1098,15 +1243,6 @@ mwr_sack_on_rx:
             r_s0 := a0
             r_s3 := a1
             r_s3 = zext16(r_s3)
-            t0 = mem8[r_s0 + 2]
-            if t0 == 0 then
-            t0 = 0
-            mem16[r_s0] = t0
-            t0 = 1
-            mem8[r_s0 + 2] = t0
-            t0 = 0
-            mem32[r_s0 + 4] = t0
-            end
             t0 := r_s3
             mem64[stack + frame.e0] = t0
             t0 = mem16[r_s0]
@@ -1129,12 +1265,12 @@ mwr_sack_on_rx:
             t0 = mem32[r_s0 + 4]
             t0 >>= 1
             mem32[r_s0 + 4] = t0
-            .L6:
+            .L14:
             t0 = mem32[r_s0 + 4]
             t1 = 1
             t0 &= t1
             if t0 == 0 then
-                goto .L7
+                goto .L15
             end
             t0 = mem16[r_s0]
             t0 += 1
@@ -1143,8 +1279,8 @@ mwr_sack_on_rx:
             t0 = mem32[r_s0 + 4]
             t0 >>= 1
             mem32[r_s0 + 4] = t0
-            goto .L6
-            .L7:
+            goto .L14
+            .L15:
             t0 = 1
             r0 := t0
             goto .ret
@@ -1233,18 +1369,55 @@ mwr_sack_find_missing:
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u64, l2: u64, l3: u64, e0: u64), align 16
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u64, l2: u64, l3: u64, l4: u64, l5: u64, e0: u64), align 16
             r_s3 := a0
             t0 := a1
             t0 = zext16(t0)
             mem64[stack + frame.l1] = t0
-            mem64[stack + frame.l2] = a2
+            t0 := a2
+            t0 = zext16(t0)
+            mem64[stack + frame.l2] = t0
             mem64[stack + frame.l3] = a3
+            mem64[stack + frame.l4] = a4
+            a0 = mem64[stack + frame.l2]
+            a1 = mem64[stack + frame.l1]
+            invoke mwr_seq_lt
+            t0 := r0
+            if t0 ~= 0 then
+            t0 = 0
+            r0 := t0
+            goto .ret
+            end
+            t0 = mem64[stack + frame.l1]
+            t0 -= 1
+            t0 = zext16(t0)
+            mem64[stack + frame.l5] = t0
+            t0 = mem16[r_s3 + 2]
+            a0 := t0
+            a1 = mem64[stack + frame.l5]
+            invoke mwr_seq_lt
+            t0 := r0
+            if t0 ~= 0 then
+                goto .L17
+            end
+            a0 = mem64[stack + frame.l2]
+            t0 = mem16[r_s3 + 2]
+            a1 := t0
+            invoke mwr_seq_lt
+            t0 := r0
+            if t0 == 0 then
+                goto .L16
+            end
+            .L17:
+            t0 = 0
+            r0 := t0
+            goto .ret
+            .L16:
             r_s1 = 0
             r_s0 = 0
-            .L8:
+            .L18:
             if r_s0 >=u 32 then
-                goto .L9
+                goto .L19
             end
             t0 = mem16[r_s3 + 2]
             t0 += 1
@@ -1257,12 +1430,12 @@ mwr_sack_find_missing:
             t0 += t1
             t0 = zext16(t0)
             r_s2 := t0
-            a0 = mem64[stack + frame.l1]
+            a0 = mem64[stack + frame.l2]
             a1 := r_s2
             invoke mwr_seq_lt
             t0 := r0
             if t0 ~= 0 then
-            goto .L9
+            goto .L19
             end
             t0 = 1
             t0:32 := t0:32
@@ -1292,10 +1465,10 @@ mwr_sack_find_missing:
             t0 = mem32[r_s3 + 4]
             t0 &= r_s4
             if t0 == 0 then
-            t0 = mem64[stack + frame.l3]
+            t0 = mem64[stack + frame.l4]
             if r_s1 <u t0 then
             t0 := r_s2
-            t1 = mem64[stack + frame.l2]
+            t1 = mem64[stack + frame.l3]
             mem16[t1 + r_s1 * 2] = t0
             t0 := r_s1
             t0 += 1
@@ -1306,8 +1479,8 @@ mwr_sack_find_missing:
             t0 += 1
             t0:32 := t0:32
             r_s0 := t0
-            goto .L8
-            .L9:
+            goto .L18
+            .L19:
             t0 := r_s1
             r0 := t0
         .ret:
@@ -1323,23 +1496,24 @@ mwr_frag_calc_count:
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
         frame save abi.s0, abi.s1, abi.s2, locals(e0: u64), align 16
-            r_s1 := a0
-            r_s0 := a1
-            if r_s1 == 0 then
-                goto .L11
+            r_s0 := a0
+            r_s1 := a1
+            if r_s0 == 0 then
+                goto .L21
             end
-            if r_s0 ~= 0 then
-                goto .L10
+            if r_s1 ~= 0 then
+                goto .L20
             end
-            .L11:
+            .L21:
             t0 = 0
             r0 := t0
             goto .ret
-            .L10:
-            t0 := r_s1
-            t0 += r_s0
+            .L20:
+            t0 = 1
+            mem64[stack + frame.e0] = t0
+            t0 := r_s0
             t0 -= 1
-            t1 := r_s0
+            t1 := r_s1
             if t1 == 0 then
                 t0 = 0
             else
@@ -1352,6 +1526,9 @@ mwr_frag_calc_count:
                     udiv @t0, @t0, @t1
                 end
             end
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            t0 += t1
             r_s2 := t0
             t0 = 4096
             if r_s2 >u t0 then
@@ -1428,11 +1605,11 @@ mwr_frag_reasm_feed:
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l3: u64, l4: u64, l7: u64, l8: u64, l9: u64, l10: u64, l11: u64, l12: u64, l13: u64, l14: u64, e0: u64, e1: u64), align 16
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u64, l3: u64, l4: u64, l6: u64, l9: u64, l10: u64, l11: u64, l12: u64, l13: u64, l14: u64, l15: u64, l16: u64, l17: u64, l18: u64, l19: u64, l20: u64, e0: u64, e1: u64), align 16
             r_s0 := a0
-            r_s2 := a1
-            r_s4 := a2
-            t0 = mem8[r_s2 + 1]
+            r_s1 := a1
+            mem64[stack + frame.l2] = a2
+            t0 = mem8[r_s1 + 1]
             t1 = 1
             t0 &= t1
             if t0 == 0 then
@@ -1440,7 +1617,20 @@ mwr_frag_reasm_feed:
             r0 := t0
             goto .ret
             end
-            t0 = mem8[r_s2 + 1]
+            t0 = mem8[r_s1]
+            if t0 <u 2 then
+                goto .L23
+            end
+            t0 = mem8[r_s1]
+            if t0 <u 6 then
+                goto .L22
+            end
+            .L23:
+            movi @t0, 18446744073709551615
+            r0 := t0
+            goto .ret
+            .L22:
+            t0 = mem8[r_s1 + 1]
             t1 = 2
             t0 &= t1
             t1 = 0
@@ -1450,58 +1640,75 @@ mwr_frag_reasm_feed:
                 t0 = 0
             end
             mem64[stack + frame.l3] = t0
-            t0 := r_s4
+            t0 = mem8[r_s1 + 1]
+            t1 = 4
+            t0 &= t1
+            t1 = 0
+            if t0 ~= t1 then
+                t0 = 1
+            else
+                t0 = 0
+            end
             mem64[stack + frame.l4] = t0
-            t0 = mem16[r_s2 + 6]
-            r_s1 := t0
+            r_s4 = 0
+            t0 = mem8[r_s1 + 1]
+            t1 = 8
+            t0 &= t1
+            if t0 ~= 0 then
+            r_s4 = 1
+            end
+            t0 = mem64[stack + frame.l2]
+            mem64[stack + frame.l6] = t0
+            t0 = mem16[r_s1 + 6]
+            r_s2 := t0
             r_s3 = 0
             t0 = mem64[stack + frame.l3]
             if t0 ~= 0 then
-            if r_s1 <u 8 then
+            if r_s2 <u 8 then
             movi @t0, 18446744073709551613
             r0 := t0
             goto .ret
             end
-            addr_stack @t0, frame.l7
+            addr_stack @t0, frame.l9
             a0 := t0
-            a1 := r_s4
+            a1 = mem64[stack + frame.l2]
             a2 = 8
             invoke smem.copy
             t0 := r0
-            mem64[stack + frame.l8] = t0
-            addr_stack @t0, frame.l7
+            mem64[stack + frame.l10] = t0
+            addr_stack @t0, frame.l9
             t0 = mem16[t0 + 2]
             if t0 == 0 then
-                goto .L13
+                goto .L25
             end
-            addr_stack @t0, frame.l7
+            addr_stack @t0, frame.l9
             t0 = mem16[t0 + 2]
             t1 = 4096
             if t0 <=u t1 then
-                goto .L12
+                goto .L24
             end
-            .L13:
+            .L25:
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
-            .L12:
-            addr_stack @t0, frame.l7
+            .L24:
+            addr_stack @t0, frame.l9
             t0 = mem32[t0 + 4]
             if t0 == 0 then
-                goto .L15
+                goto .L27
             end
-            addr_stack @t0, frame.l7
+            addr_stack @t0, frame.l9
             t0 = mem32[t0 + 4]
             movi @t1, 4194304
             if t0 <=u t1 then
-                goto .L14
+                goto .L26
             end
-            .L15:
+            .L27:
             movi @t0, 18446744073709551612
             r0 := t0
             goto .ret
-            .L14:
-            addr_stack @t0, frame.l7
+            .L26:
+            addr_stack @t0, frame.l9
             t0 = mem32[t0 + 4]
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s0 + 8]
@@ -1512,66 +1719,98 @@ mwr_frag_reasm_feed:
             r0 := t0
             goto .ret
             end
-            t0 := r_s4
-            t0 += 8
-            mem64[stack + frame.l4] = t0
-            t0 := r_s1
-            t0 -= 8
-            r_s1 := t0
-            t0 = mem8[r_s0 + 32]
-            if t0 == 0 then
-            t0 = 1
-            mem8[r_s0 + 32] = t0
-            addr_stack @t0, frame.l7
-            t0 = mem16[t0]
-            mem16[r_s0 + 24] = t0
-            t0 = mem16[r_s2 + 4]
-            mem16[r_s0 + 26] = t0
-            addr_stack @t0, frame.l7
+            t0 = mem64[stack + frame.l4]
+            mem64[stack + frame.e0] = t0
+            addr_stack @t0, frame.l9
             t0 = mem16[t0 + 2]
-            mem16[r_s0 + 28] = t0
-            addr_stack @t0, frame.l7
-            t0 = mem32[t0 + 4]
-            mem32[r_s0 + 16] = t0
-            t0 = 0
-            mem16[r_s0 + 30] = t0
-            t0 = mem8[r_s2]
-            mem8[r_s0 + 34] = t0
-            t0 = mem16[r_s2 + 2]
-            mem16[r_s0 + 36] = t0
-            t0 = mem8[r_s2 + 1]
-            t1 = 8
-            t0 &= t1
-            if t0 ~= 0 then
-            t0 = 1
-            mem8[r_s0 + 33] = t0
+            t1 = 1
+            if t0 == t1 then
+                t0 = 1
             else
-            t0 = 0
-            mem8[r_s0 + 33] = t0
+                t0 = 0
             end
-            addr_stack @t0, frame.l7
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            if t0 ~= t1 then
+            movi @t0, 18446744073709551615
+            r0 := t0
+            goto .ret
+            end
+            t0 = mem64[stack + frame.l2]
+            t0 += 8
+            mem64[stack + frame.l6] = t0
+            t0 := r_s2
+            t0 -= 8
+            r_s2 := t0
+            addr_stack @t0, frame.l9
             t0 = mem16[t0 + 2]
             if t0 == 1 then
-            addr_stack @t0, frame.l7
+            addr_stack @t0, frame.l9
             t0 = mem32[t0 + 4]
-            if r_s1 ~= t0 then
+            if r_s2 ~= t0 then
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             end
-            t0 := r_s1
-            t0:32 := t0:32
-            mem32[r_s0 + 20] = t0
             else
-            if r_s1 == 0 then
+            if r_s2 == 0 then
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             end
-            t0 := r_s1
+            addr_stack @t0, frame.l9
+            t0 = mem16[t0 + 2]
+            mem64[stack + frame.l11] = t0
+            t0 := r_s2
+            mem64[stack + frame.l12] = t0
+            addr_stack @t0, frame.l9
+            t0 = mem32[t0 + 4]
+            mem64[stack + frame.l13] = t0
+            t0 = mem64[stack + frame.l11]
+            t0 -= 1
+            t1 = mem64[stack + frame.l12]
+            t0 *= t1
+            t1 = mem64[stack + frame.l13]
+            if t0 >=u t1 then
+                goto .L29
+            end
+            t0 = mem64[stack + frame.l11]
+            t1 = mem64[stack + frame.l12]
+            t0 *= t1
+            t1 = mem64[stack + frame.l13]
+            if t0 >=u t1 then
+                goto .L28
+            end
+            .L29:
+            movi @t0, 18446744073709551615
+            r0 := t0
+            goto .ret
+            .L28:
+            end
+            t0 = mem8[r_s0 + 32]
+            if t0 == 0 then
+            addr_stack @t0, frame.l9
+            t0 = mem16[t0]
+            mem16[r_s0 + 24] = t0
+            t0 = mem16[r_s1 + 4]
+            mem16[r_s0 + 26] = t0
+            addr_stack @t0, frame.l9
+            t0 = mem16[t0 + 2]
+            mem16[r_s0 + 28] = t0
+            addr_stack @t0, frame.l9
+            t0 = mem32[t0 + 4]
+            mem32[r_s0 + 16] = t0
+            t0 := r_s2
             t0:32 := t0:32
             mem32[r_s0 + 20] = t0
-            end
+            t0 = 0
+            mem16[r_s0 + 30] = t0
+            t0 = mem8[r_s1]
+            mem8[r_s0 + 34] = t0
+            t0 = mem16[r_s1 + 2]
+            mem16[r_s0 + 36] = t0
+            t0 := r_s4
+            mem8[r_s0 + 33] = t0
             t0 := r_s0
             t0 += 48
             mem64[stack + frame.e0] = t0
@@ -1583,40 +1822,75 @@ mwr_frag_reasm_feed:
             a1 = 512
             invoke smem.zero
             t0 := r0
-            mem64[stack + frame.l9] = t0
+            mem64[stack + frame.l10] = t0
+            t0 = 1
+            mem8[r_s0 + 32] = t0
             else
-            addr_stack @t0, frame.l7
+            addr_stack @t0, frame.l9
             t0 = mem16[t0]
             mem64[stack + frame.e0] = t0
             t0 = mem16[r_s0 + 24]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 ~= t1 then
-                goto .L17
+                goto .L31
             end
-            addr_stack @t0, frame.l7
+            addr_stack @t0, frame.l9
             t0 = mem16[t0 + 2]
             mem64[stack + frame.e0] = t0
             t0 = mem16[r_s0 + 28]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 ~= t1 then
-                goto .L17
+                goto .L31
             end
-            addr_stack @t0, frame.l7
+            addr_stack @t0, frame.l9
             t0 = mem32[t0 + 4]
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s0 + 16]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
-                goto .L16
+                goto .L30
             end
-            .L17:
+            .L31:
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
-            .L16:
+            .L30:
+            t0 = mem16[r_s1 + 4]
+            mem64[stack + frame.e0] = t0
+            t0 = mem16[r_s0 + 26]
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            if t0 ~= t1 then
+                goto .L33
+            end
+            t0 = mem8[r_s1]
+            mem64[stack + frame.e0] = t0
+            t0 = mem8[r_s0 + 34]
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            if t0 ~= t1 then
+                goto .L33
+            end
+            t0 = mem16[r_s1 + 2]
+            mem64[stack + frame.e0] = t0
+            t0 = mem16[r_s0 + 36]
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            if t0 ~= t1 then
+                goto .L33
+            end
+            t0 = mem8[r_s0 + 33]
+            if r_s4 == t0 then
+                goto .L32
+            end
+            .L33:
+            movi @t0, 18446744073709551615
+            r0 := t0
+            goto .ret
+            .L32:
             end
             r_s3 = 0
             else
@@ -1626,17 +1900,32 @@ mwr_frag_reasm_feed:
             r0 := t0
             goto .ret
             end
-            t0 = mem8[r_s2]
+            t0 = mem8[r_s1]
             mem64[stack + frame.e0] = t0
             t0 = mem8[r_s0 + 34]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 ~= t1 then
+                goto .L35
+            end
+            t0 = mem16[r_s1 + 2]
+            mem64[stack + frame.e0] = t0
+            t0 = mem16[r_s0 + 36]
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            if t0 ~= t1 then
+                goto .L35
+            end
+            t0 = mem8[r_s0 + 33]
+            if r_s4 == t0 then
+                goto .L34
+            end
+            .L35:
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
-            end
-            t0 = mem16[r_s2 + 4]
+            .L34:
+            t0 = mem16[r_s1 + 4]
             mem64[stack + frame.e0] = t0
             t0 = mem16[r_s0 + 26]
             t1 := t0
@@ -1644,32 +1933,53 @@ mwr_frag_reasm_feed:
             t0 -= t1
             t0 = zext16(t0)
             t0 = sext16(t0)
-            mem64[stack + frame.l10] = t0
-            t0 = mem64[stack + frame.l10]
-            if t0 <s 0 then
-                goto .L19
+            mem64[stack + frame.l14] = t0
+            t0 = mem64[stack + frame.l14]
+            if t0 <=s 0 then
+                goto .L37
             end
-            t0 = mem64[stack + frame.l10]
+            t0 = mem64[stack + frame.l14]
             t0 = zext16(t0)
             mem64[stack + frame.e0] = t0
             t0 = mem16[r_s0 + 28]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 <u t1 then
-                goto .L18
+                goto .L36
             end
-            .L19:
+            .L37:
             movi @t0, 18446744073709551612
             r0 := t0
             goto .ret
-            .L18:
-            t0 = mem64[stack + frame.l10]
+            .L36:
+            t0 = mem64[stack + frame.l14]
             t0 = zext16(t0)
             r_s3 := t0
+            t0 = mem64[stack + frame.l4]
+            mem64[stack + frame.e0] = t0
+            t0 := r_s3
+            t0 += 1
+            t0 = zext16(t0)
+            mem64[stack + frame.e1] = t0
+            t0 = mem16[r_s0 + 28]
+            t1 := t0
+            t0 = mem64[stack + frame.e1]
+            if t0 == t1 then
+                t0 = 1
+            else
+                t0 = 0
+            end
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            if t0 ~= t1 then
+            movi @t0, 18446744073709551615
+            r0 := t0
+            goto .ret
+            end
             end
             t0 := r_s3
             t0 >>= 6
-            mem64[stack + frame.l11] = t0
+            mem64[stack + frame.l15] = t0
             t0 = 1
             mem64[stack + frame.e0] = t0
             t0 := r_s3
@@ -1701,16 +2011,16 @@ mwr_frag_reasm_feed:
             if t1 >=u 1 then
                 t0 <<= 1
             end
-            mem64[stack + frame.l12] = t0
+            mem64[stack + frame.l16] = t0
             t0 := r_s0
             t0 += 48
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l11]
+            t0 = mem64[stack + frame.l15]
             t0 <<= 3
             t1 = mem64[stack + frame.e0]
             t0 += t1
             t0 = mem64[t0]
-            t1 = mem64[stack + frame.l12]
+            t1 = mem64[stack + frame.l16]
             t0 &= t1
             if t0 ~= 0 then
             movi @t0, 18446744073709551611
@@ -1723,7 +2033,24 @@ mwr_frag_reasm_feed:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             t0 *= t1
-            mem64[stack + frame.l13] = t0
+            mem64[stack + frame.l17] = t0
+            t0 = mem64[stack + frame.l17]
+            mem64[stack + frame.e0] = t0
+            t0 := r_s2
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            t0 += t1
+            mem64[stack + frame.l18] = t0
+            t0 = mem64[stack + frame.l18]
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[r_s0 + 16]
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            if t0 >u t1 then
+            movi @t0, 18446744073709551612
+            r0 := t0
+            goto .ret
+            end
             t0 := r_s3
             t0 += 1
             t0 = zext16(t0)
@@ -1733,14 +2060,13 @@ mwr_frag_reasm_feed:
             t0 = mem64[stack + frame.e0]
             if t0 <u t1 then
             t0 = mem32[r_s0 + 20]
-            if r_s1 ~= t0 then
+            if r_s2 ~= t0 then
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             end
             else
-            t0 = mem64[stack + frame.l13]
-            t0 += r_s1
+            t0 = mem64[stack + frame.l18]
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s0 + 16]
             t1 := t0
@@ -1751,32 +2077,23 @@ mwr_frag_reasm_feed:
             goto .ret
             end
             end
-            t0 = mem64[stack + frame.l13]
-            t0 += r_s1
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[r_s0 + 8]
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            if t0 >u t1 then
-            movi @t0, 18446744073709551612
-            r0 := t0
-            goto .ret
-            end
-            if r_s1 >u 0 then
+            t0 = mem64[stack + frame.l17]
+            mem64[stack + frame.l19] = t0
+            if r_s2 >u 0 then
             t0 = mem64[r_s0]
-            t1 = mem64[stack + frame.l13]
+            t1 = mem64[stack + frame.l19]
             t0 += t1
             a0 := t0
-            a1 = mem64[stack + frame.l4]
-            a2 := r_s1
+            a1 = mem64[stack + frame.l6]
+            a2 := r_s2
             invoke smem.copy
             t0 := r0
-            mem64[stack + frame.l14] = t0
+            mem64[stack + frame.l20] = t0
             end
             t0 := r_s0
             t0 += 48
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l11]
+            t0 = mem64[stack + frame.l15]
             t0 <<= 3
             t1 = mem64[stack + frame.e0]
             t0 += t1
@@ -1784,12 +2101,12 @@ mwr_frag_reasm_feed:
             t0 := r_s0
             t0 += 48
             mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.l11]
+            t0 = mem64[stack + frame.l15]
             t0 <<= 3
             t1 = mem64[stack + frame.e1]
             t0 += t1
             t0 = mem64[t0]
-            t1 = mem64[stack + frame.l12]
+            t1 = mem64[stack + frame.l16]
             t0 |= t1
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
@@ -1818,6 +2135,6 @@ end
 
 // @hydro-provenance v1
 // @hydro-tool ver=0.1.0 commit=dev blake3=5abb370a78a4aa33746612c852d2134ac341ed4f0044608e4f542262660ee4b0 target=portable
-// @hydro-input kind=hydro path=channels.hydro ver=1.0.0 blake3=3c1f74c765c47bfef05f68fac50679929e84ba7ee3c9e99f60aaa6b63b48d932
+// @hydro-input kind=hydro path=channels.hydro ver=1.0.0 blake3=7c8e32cae89176d4e0f6b3929b7141c184309d12b4aa1500e998a036da1304d7
 // @hydro-input kind=asm path=std/mem.asm ver=1.0.0 blake3=fd1f6813a4ebc53f61a3d3b344443c6f9a4699fafd712cd1757ffbb641b735e3
 // @hydro-provenance-end

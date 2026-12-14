@@ -166,10 +166,15 @@ export function test_1_noise_ik_cookie_ticket(arena: *u8): i32
     fill_pattern(&peer.ip16[0], 16, 33)
     peer.port = 9001
 
+    local ck_cfg: trp.MwrCookieCfg
+    ck_cfg.key32 = &ck_key[0] as *const u8
+    ck_cfg.bucket_30s = 1000
+    ck_cfg.key_epoch = 1
+
     // 1a. Unpadded INIT (< 256 B) must be silently rejected with MWR_ERR_TOO_SHORT!
     local short_pkt: *u8 = (arena as usize + 168448) as *u8
     local _p: *u8 = smem.zero(short_pkt, 200)
-    if trp.mwr_cookie_verify_init(short_pkt as *const u8, 200, &peer, &ck_key[0] as *const u8, 1000, 1) ~= trp.MWR_ERR_TOO_SHORT then
+    if trp.mwr_cookie_verify_init(&ck_cfg, &peer, short_pkt as *const u8, 200) ~= trp.MWR_ERR_TOO_SHORT then
         return 6
     end
 
@@ -179,14 +184,13 @@ export function test_1_noise_ik_cookie_ticket(arena: *u8): i32
     if ip_rc ~= trp.MWR_OK or ip_len < trp.MWR_MIN_INIT_BYTES then
         return 7
     end
-    if trp.mwr_cookie_verify_init(init_pkt as *const u8, ip_len, &peer, &ck_key[0] as *const u8, 1000, 1) ~= trp.MWR_ERR_COOKIE then
+    if trp.mwr_cookie_verify_init(&ck_cfg, &peer, init_pkt as *const u8, ip_len) ~= trp.MWR_ERR_COOKIE then
         return 8
     end
 
-    // 1c. Server mints 64 B RETRY_COOKIE (0.25x amplification cap)
+    // 1c. Server mints 64 B RETRY_COOKIE (0.25x amplification cap, enforcing init_len >= 256 B)
     local retry_pkt: [64]u8
-    local cli_epub: *const u8 = (init_pkt as usize + trp.MWR_CLEARTEXT_HDR_SIZE) as *const u8
-    if trp.mwr_cookie_mint(&ck_key[0] as *const u8, 1, 1000, &peer, cli_epub, &retry_pkt[0]) ~= trp.MWR_OK then
+    if trp.mwr_cookie_mint(&ck_cfg, &peer, init_pkt as *const u8, ip_len, &retry_pkt[0]) ~= trp.MWR_OK then
         return 9
     end
 
@@ -199,11 +203,13 @@ export function test_1_noise_ik_cookie_ticket(arena: *u8): i32
     end
 
     // Server verifies cookie (accepts bucket 1000 when current bucket is 1001 too!)
-    if trp.mwr_cookie_verify_init(init_pkt as *const u8, ip2_len, &peer, &ck_key[0] as *const u8, 1001, 1) ~= trp.MWR_OK then
+    ck_cfg.bucket_30s = 1001
+    if trp.mwr_cookie_verify_init(&ck_cfg, &peer, init_pkt as *const u8, ip2_len) ~= trp.MWR_OK then
         return 11
     end
     // Stale bucket (1002 vs 1000) must be rejected
-    if trp.mwr_cookie_verify_init(init_pkt as *const u8, ip2_len, &peer, &ck_key[0] as *const u8, 1002, 1) ~= trp.MWR_ERR_COOKIE then
+    ck_cfg.bucket_30s = 1002
+    if trp.mwr_cookie_verify_init(&ck_cfg, &peer, init_pkt as *const u8, ip2_len) ~= trp.MWR_ERR_COOKIE then
         return 12
     end
 
@@ -237,10 +243,14 @@ export function test_1_noise_ik_cookie_ticket(arena: *u8): i32
         return 18
     end
 
-    // Server sends RESP_IK (msg2), both split into MwrSession
+    // Server sends RESP_IK (msg2) carrying authenticated session_id (42) inside encrypted Noise payload!
     local msg2: [128]u8
     local ready_pl: [8]u8
     fill_pattern(&ready_pl[0], 8, 99)
+    ready_pl[0] = 42
+    ready_pl[1] = 0
+    ready_pl[2] = 0
+    ready_pl[3] = 0
     local m2_len: usize, m2_rc: i32 = trp.mwr_hs_write(&s_ns, &ready_pl[0] as *const u8, 8, &msg2[0], 128)
     if m2_rc ~= trp.MWR_OK then
         return 19
@@ -253,10 +263,14 @@ export function test_1_noise_ik_cookie_ticket(arena: *u8): i32
     if not smem.eq(&c_ready[0] as *const u8, &ready_pl[0] as *const u8, 8) then
         return 21
     end
+    local auth_sid: u32 = (c_ready[0] as u32) | ((c_ready[1] as u32) << 8) | ((c_ready[2] as u32) << 16) | ((c_ready[3] as u32) << 24)
+    if auth_sid ~= 42 then
+        return 21
+    end
 
     local cli_s: trp.MwrSession
     local srv_s: trp.MwrSession
-    if trp.mwr_hs_finish(&c_ns, &cli_s, 42, 1000) ~= trp.MWR_OK then
+    if trp.mwr_hs_finish(&c_ns, &cli_s, auth_sid, 1000) ~= trp.MWR_OK then
         return 22
     end
     if trp.mwr_hs_finish(&s_ns, &srv_s, 42, 1000) ~= trp.MWR_OK then
@@ -312,9 +326,18 @@ export function test_2_noise_xx(arena: *u8): i32
     local peer: trp.MwrPeerAddr
     fill_pattern(&peer.ip16[0], 16, 46)
     peer.port = 7777
+    local ck_cfg: trp.MwrCookieCfg
+    ck_cfg.key32 = &ck_key[0] as *const u8
+    ck_cfg.bucket_30s = 500
+    ck_cfg.key_epoch = 0
+
     local init_pkt: *u8 = (arena as usize + 167936) as *u8
+    local ip0_len: usize, ip0_rc: i32 = trp.mwr_build_init_pkt(trp.MWR_PKT_INIT_XX, 0 as *const trp.MwrRetryCookie, &m1[0] as *const u8, m1_len, init_pkt, 1200)
+    if ip0_rc ~= trp.MWR_OK or ip0_len ~= 256 then
+        return 5
+    end
     local retry_pkt: [64]u8
-    if trp.mwr_cookie_mint(&ck_key[0] as *const u8, 0, 500, &peer, &m1[0] as *const u8, &retry_pkt[0]) ~= trp.MWR_OK then
+    if trp.mwr_cookie_mint(&ck_cfg, &peer, init_pkt as *const u8, ip0_len, &retry_pkt[0]) ~= trp.MWR_OK then
         return 5
     end
     local ck: trp.MwrRetryCookie
@@ -323,7 +346,7 @@ export function test_2_noise_xx(arena: *u8): i32
     if ip_rc ~= trp.MWR_OK or ip_len ~= 256 then
         return 6
     end
-    if trp.mwr_cookie_verify_init(init_pkt as *const u8, ip_len, &peer, &ck_key[0] as *const u8, 500, 0) ~= trp.MWR_OK then
+    if trp.mwr_cookie_verify_init(&ck_cfg, &peer, init_pkt as *const u8, ip_len) ~= trp.MWR_OK then
         return 7
     end
 
@@ -850,13 +873,14 @@ export function test_6_zero_hol_zstd(arena: *u8): i32
                 end
             end
         elseif rfh.channel_id == 5 then
-            local s_rc: i32 = chn.mwr_sack_on_rx(&ch5_sack, rfh.chan_seq)
-            if s_rc ~= 1 then
-                return 9
-            end
+            // Gate SACK on mwr_frag_reasm_feed >= 0 so rejected fragments are NEVER SACKed!
             local f_rc: i32 = chn.mwr_frag_reasm_feed(&reasm, &rfh, bptr as *const u8)
             if f_rc < 0 then
                 return 10
+            end
+            local s_rc: i32 = chn.mwr_sack_on_rx(&ch5_sack, rfh.chan_seq)
+            if s_rc ~= 1 then
+                return 9
             end
             if f_rc == 1 then
                 ch5_complete = 1
@@ -899,7 +923,7 @@ export function test_6_zero_hol_zstd(arena: *u8): i32
         return 17
     end
     local missing: [8]u16
-    local nmiss: usize = chn.mwr_sack_find_missing(&got_blk, frag_count, &missing[0], 8)
+    local nmiss: usize = chn.mwr_sack_find_missing(&got_blk, 1, frag_count, &missing[0], 8)
     if nmiss ~= 1 or missing[0] ~= 3 then
         return 18
     end
@@ -955,10 +979,11 @@ export function test_7_pacer(arena: *u8): i32
         return 4
     end
 
-    // ACK with raw_rtt=41600 us and dwell=100*16=1600 us -> adjusted rtt=40000 us
+    // ACK with raw_rtt=41600 us and dwell=100*16=1600 us:
+    // min_rtt updates from raw_rtt (41600) first, so adjusted rtt clamps >= min_rtt (41600)
     local old_cwnd: u32 = st.cwnd_bytes
     pcr.mwr_pacer_on_ack(&st, 1200, 41600, 10000, 100)
-    if st.inflight_bytes ~= 0 or st.min_rtt_us ~= 40000 or st.srtt_us ~= 40000 then
+    if st.inflight_bytes ~= 0 or st.min_rtt_us ~= 41600 or st.srtt_us ~= 41600 then
         return 5
     end
     if st.cwnd_bytes <= old_cwnd or st.bwe_bps == 0 then
@@ -969,15 +994,15 @@ export function test_7_pacer(arena: *u8): i32
         return 7
     end
 
-    // Simulate loss on pkt_seq 50 -> Westwood+ BDP target (>= 4800 B)
+    // Simulate loss on pkt_seq 50 (highest_sent_seq = 52) -> Westwood+ BDP target (>= 4800 B)
     pcr.mwr_pacer_on_send(&st, 1020000, 2400)
-    pcr.mwr_pacer_on_loss(&st, 50, 1200)
+    pcr.mwr_pacer_on_loss(&st, 50, 52, 1200)
     if st.loss_count_win ~= 1 or st.cwnd_bytes < pcr.MWR_PACER_MIN_CWND or st.cwnd_bytes ~= st.ssthresh_bytes then
         return 8
     end
-    // Duplicate loss in same epoch (seq 49 <= 50) must NOT double-reduce cwnd
+    // Ascending loss in same flight (seq 51 <= 52) must NOT double-reduce cwnd
     local cwnd_after: u32 = st.cwnd_bytes
-    pcr.mwr_pacer_on_loss(&st, 49, 1200)
+    pcr.mwr_pacer_on_loss(&st, 51, 52, 1200)
     if st.cwnd_bytes ~= cwnd_after or st.loss_count_win ~= 2 then
         return 9
     end
@@ -1042,6 +1067,305 @@ export function test_8_bitpack(arena: *u8): i32
     bpk.bitw_init(&w, &tiny[0], 2)
     if not bpk.bitw_write_bits(&w, 0xFFFF, 16) then return 26 end
     if bpk.bitw_write_bits(&w, 1, 1) or w.overflow ~= 1 then return 27 end
+
+    return 0
+end
+
+// Test 9: Adversarial Security Regression Suite (HIGH #1..#4, MEDIUM #5..#9, LOW #10..#11)
+export function test_9_adversarial_regressions(arena: *u8): i32
+    local scratch:   *u8 = arena
+    local reasm_buf: *u8 = (arena as usize + 167936) as *u8
+    local wire_buf:  *u8 = (arena as usize + 172032) as *u8
+    local work_buf:  *u8 = (arena as usize + 176128) as *u8
+
+    // ---- 9a (HIGH #1): Malformed FRAG_FIRST must NOT wedge r.active, and over-total_bytes rejected ----
+    local reasm: chn.MwrFragReasm
+    chn.mwr_frag_reasm_init(&reasm, reasm_buf, 4096)
+
+    // Bad geometry 1: (frag_count - 1) * chunk_size >= total_bytes (frag_count=4, total_bytes=100, chunk=50)
+    local bad_body: [128]u8
+    local pre: chn.MwrFragPrefix
+    pre.msg_id = 1
+    pre.frag_count = 4
+    pre.total_bytes = 100
+    local _p: *u8 = smem.copy(&bad_body[0], &pre as *const u8, 8)
+    local fh: chn.MwrChannelFrameHdr
+    fh.channel_id = 5
+    fh.frame_flags = chn.MWR_FF_IS_FRAGMENT | chn.MWR_FF_FRAG_FIRST
+    fh.opcode = 0x0501
+    fh.chan_seq = 1
+    fh.body_len = 8 + 50
+    if chn.mwr_frag_reasm_feed(&reasm, &fh, &bad_body[0] as *const u8) ~= chn.MWR_CH_ERR_INVAL then
+        return 1
+    end
+    if reasm.active ~= 0 then
+        return 2
+    end
+
+    // Bad geometry 2: frag_count * chunk_size < total_bytes (frag_count=4, total_bytes=500, chunk=10)
+    pre.total_bytes = 500
+    _p = smem.copy(&bad_body[0], &pre as *const u8, 8)
+    fh.body_len = 8 + 10
+    if chn.mwr_frag_reasm_feed(&reasm, &fh, &bad_body[0] as *const u8) ~= chn.MWR_CH_ERR_INVAL or reasm.active ~= 0 then
+        return 3
+    end
+
+    // Valid FRAG_FIRST (2 frags, total_bytes=90, chunk=60), then frag #1 with 40 B (> total_bytes=90 despite <= data_cap=4096!)
+    pre.frag_count = 2
+    pre.total_bytes = 90
+    _p = smem.copy(&bad_body[0], &pre as *const u8, 8)
+    fh.body_len = 8 + 60
+    if chn.mwr_frag_reasm_feed(&reasm, &fh, &bad_body[0] as *const u8) ~= 0 or reasm.active ~= 1 then
+        return 4
+    end
+    fh.frame_flags = chn.MWR_FF_IS_FRAGMENT | chn.MWR_FF_FRAG_LAST
+    fh.chan_seq = 2
+    fh.body_len = 40
+    if chn.mwr_frag_reasm_feed(&reasm, &fh, &bad_body[0] as *const u8) ~= chn.MWR_CH_ERR_OOB then
+        return 5
+    end
+    // Missing FRAG_LAST on final fragment must also fail
+    fh.frame_flags = chn.MWR_FF_IS_FRAGMENT
+    fh.body_len = 30
+    if chn.mwr_frag_reasm_feed(&reasm, &fh, &bad_body[0] as *const u8) ~= chn.MWR_CH_ERR_INVAL then
+        return 6
+    end
+
+    // ---- 9b (HIGH #2): Fragment #0 (FRAG_FIRST) dropped, Fragment #1 arrives first -> NOT SACKed -> clean recovery! ----
+    chn.mwr_frag_reasm_reset(&reasm)
+    local sack5: chn.MwrSackWindow
+    chn.mwr_sack_init(&sack5)
+
+    local orig_msg: [100]u8
+    fill_pattern(&orig_msg[0], 100, 91)
+
+    // Frag #1 arrives BEFORE Frag #0 -> feed rejects (< 0), so receiver does NOT SACK seq 2!
+    local fh1: chn.MwrChannelFrameHdr
+    fh1.channel_id = 5
+    fh1.frame_flags = chn.MWR_FF_IS_FRAGMENT | chn.MWR_FF_FRAG_LAST
+    fh1.opcode = 0x0502
+    fh1.chan_seq = 2
+    fh1.body_len = 40
+    local f1_rc: i32 = chn.mwr_frag_reasm_feed(&reasm, &fh1, &orig_msg[60] as *const u8)
+    if f1_rc >= 0 then
+        return 7
+    end
+    // Because we gate mwr_sack_on_rx on f1_rc >= 0, sack5 remains at cum_ack=0, sack_mask=0
+    local blk5: chn.MwrChannelAckBlock
+    chn.mwr_sack_make_block(&sack5, 5, &blk5)
+    local miss: [4]u16
+    local nmiss: usize = chn.mwr_sack_find_missing(&blk5, 1, 2, &miss[0], 4)
+    if nmiss ~= 2 or miss[0] ~= 1 or miss[1] ~= 2 then
+        return 8
+    end
+    // Sender retransmits Frag #0 (seq 1) and Frag #1 (seq 2) -> reassembles cleanly!
+    pre.msg_id = 7
+    pre.frag_count = 2
+    pre.total_bytes = 100
+    _p = smem.copy(&bad_body[0], &pre as *const u8, 8)
+    _p = smem.copy(&bad_body[8], &orig_msg[0] as *const u8, 60)
+    local fh0: chn.MwrChannelFrameHdr
+    fh0.channel_id = 5
+    fh0.frame_flags = chn.MWR_FF_IS_FRAGMENT | chn.MWR_FF_FRAG_FIRST
+    fh0.opcode = 0x0502
+    fh0.chan_seq = 1
+    fh0.body_len = 68
+    if chn.mwr_frag_reasm_feed(&reasm, &fh0, &bad_body[0] as *const u8) ~= 0 then
+        return 9
+    end
+    if chn.mwr_sack_on_rx(&sack5, 1) ~= 1 then
+        return 10
+    end
+    if chn.mwr_frag_reasm_feed(&reasm, &fh1, &orig_msg[60] as *const u8) ~= 1 then
+        return 11
+    end
+    if chn.mwr_sack_on_rx(&sack5, 2) ~= 1 or sack5.cum_ack ~= 2 then
+        return 12
+    end
+    if not smem.eq(reasm_buf as *const u8, &orig_msg[0] as *const u8, 100) then
+        return 13
+    end
+
+    // ---- 9c (HIGH #3): Transactional auto-rekey & single-in-flight TX ratchet guard ----
+    local cli: trp.MwrSession
+    local srv: trp.MwrSession
+    if setup_ik_sessions(&cli, &srv, 1000) ~= 0 then
+        return 14
+    end
+
+    // Failing seal (oversized 1161 B RAW) after MWR_REKEY_MAX_MS must NOT mutate tx_key_phase!
+    local io: trp.MwrPacketIo
+    _p = smem.zero(&io as *u8, sizeof(trp.MwrPacketIo))
+    io.src = work_buf as *const u8
+    io.src_len = 1161
+    io.dst = wire_buf
+    io.dst_cap = 1200
+    io.now_ms = 1000 + trp.MWR_REKEY_MAX_MS + 1
+    io.pkt_type = trp.MWR_PKT_DATA
+    io.codec = trp.MWR_CODEC_RAW
+    if trp.mwr_seal_packet(&cli, &io) ~= trp.MWR_ERR_MTU or cli.tx_key_phase ~= 0 or cli.tx_rekey_pending ~= 0 then
+        return 15
+    end
+
+    // Explicit first TX ratchet succeeds and sets tx_rekey_pending = 1
+    if trp.mwr_rekey_tx(&cli, 2000) ~= trp.MWR_OK or cli.tx_rekey_pending ~= 1 then
+        return 16
+    end
+    // Second TX ratchet while pending MUST be rejected!
+    if trp.mwr_rekey_tx(&cli, 2001) ~= trp.MWR_ERR_INVAL or cli.tx_key_phase ~= 1 then
+        return 17
+    end
+    // After peer ack (mwr_session_ack_tx_rekey), next TX ratchet succeeds!
+    trp.mwr_session_ack_tx_rekey(&cli)
+    if trp.mwr_rekey_tx(&cli, 2002) ~= trp.MWR_OK or cli.tx_key_phase ~= 0 then
+        return 18
+    end
+
+    // ---- 9d (HIGH #4): Undersized ZSTD scratch must NOT burn replay nonce! ----
+    if setup_ik_sessions(&cli, &srv, 3000) ~= 0 then
+        return 19
+    end
+    fill_compressible(work_buf, 2048, 42)
+    _p = smem.zero(&io as *u8, sizeof(trp.MwrPacketIo))
+    io.src = work_buf as *const u8
+    io.src_len = 2048
+    io.dst = wire_buf
+    io.dst_cap = 1200
+    io.scratch = scratch
+    io.scratch_len = trp.MWR_SCRATCH_ZSTD_ENC_MIN
+    io.now_ms = 3000
+    io.pkt_type = trp.MWR_PKT_DATA
+    io.codec = trp.MWR_CODEC_ZSTD
+    if trp.mwr_seal_packet(&cli, &io) ~= trp.MWR_OK then
+        return 20
+    end
+    local z_wlen: usize = io.out_len as usize
+    // Attempt open with undersized scratch (2048 B < 148624 B) -> MWR_ERR_INVAL, nonce NOT burned!
+    io.src = wire_buf as *const u8
+    io.src_len = z_wlen
+    io.dst = reasm_buf
+    io.dst_cap = 4096
+    io.scratch = scratch
+    io.scratch_len = 2048
+    if trp.mwr_open_packet(&srv, &io) ~= trp.MWR_ERR_INVAL then
+        return 21
+    end
+    // Retry exact same packet with full ZSTD scratch -> MUST succeed!
+    io.scratch_len = trp.MWR_SCRATCH_ZSTD_DEC_MIN
+    if trp.mwr_open_packet(&srv, &io) ~= trp.MWR_OK or io.out_len ~= 2048 then
+        return 22
+    end
+    if not smem.eq(reasm_buf as *const u8, work_buf as *const u8, 2048) then
+        return 23
+    end
+
+    // ---- 9e (MEDIUM #5 & #6): Cookie mint <256B reject, INIT session_id != 0 reject, short INIT_IK reject ----
+    local ck_key: [32]u8
+    fill_pattern(&ck_key[0], 32, 55)
+    local ck_cfg: trp.MwrCookieCfg
+    ck_cfg.key32 = &ck_key[0] as *const u8
+    ck_cfg.bucket_30s = 100
+    ck_cfg.key_epoch = 1
+    local peer: trp.MwrPeerAddr
+    fill_pattern(&peer.ip16[0], 16, 56)
+    peer.port = 8080
+    local retry64: [64]u8
+    _p = smem.zero(work_buf, 256)
+    if trp.mwr_cookie_mint(&ck_cfg, &peer, work_buf as *const u8, 200, &retry64[0]) ~= trp.MWR_ERR_TOO_SHORT then
+        return 24
+    end
+    // Valid padded INIT_IK with 40 B payload (< 96 B minimum) -> MWR_ERR_INVAL
+    local fake_noise: [40]u8
+    fill_pattern(&fake_noise[0], 40, 57)
+    local ip_len: usize, ip_rc: i32 = trp.mwr_build_init_pkt(trp.MWR_PKT_INIT_IK, 0 as *const trp.MwrRetryCookie, &fake_noise[0] as *const u8, 40, work_buf, 512)
+    if ip_rc ~= trp.MWR_OK then
+        return 25
+    end
+    if trp.mwr_cookie_verify_init(&ck_cfg, &peer, work_buf as *const u8, ip_len) ~= trp.MWR_ERR_INVAL then
+        return 26
+    end
+    // Non-zero session_id on INIT_XX -> MWR_ERR_INVAL
+    local ipx_len: usize, ipx_rc: i32 = trp.mwr_build_init_pkt(trp.MWR_PKT_INIT_XX, 0 as *const trp.MwrRetryCookie, &fake_noise[0] as *const u8, 32, work_buf, 512)
+    if ipx_rc ~= trp.MWR_OK then
+        return 27
+    end
+    work_buf[8] = 1 // corrupt session_id to non-zero
+    if trp.mwr_cookie_verify_init(&ck_cfg, &peer, work_buf as *const u8, ipx_len) ~= trp.MWR_ERR_INVAL then
+        return 28
+    end
+
+    // ---- 9f (MEDIUM #8): Pacer spoofed tx_delay_us16 anti-poisoning, 0-byte ACK, & u32 wraparound ----
+    local pst: pcr.MwrCongestionState
+    pcr.mwr_pacer_init(&pst, 1000000, 200000)
+    // Establish real min_rtt = 50000 us
+    pcr.mwr_pacer_on_ack(&pst, 1200, 50000, 10000, 0)
+    if pst.min_rtt_us ~= 50000 then
+        return 29
+    end
+    // Malicious peer spoofs tx_delay_us16 = 60000 (960 ms) on raw_rtt = 55000 us -> must NOT poison min_rtt or srtt < 50000!
+    pcr.mwr_pacer_on_ack(&pst, 1200, 55000, 10000, 60000)
+    if pst.min_rtt_us ~= 50000 or pst.srtt_us < 50000 then
+        return 30
+    end
+    // Zero-byte ACK must NOT inflate cwnd
+    local cwnd_before: u32 = pst.cwnd_bytes
+    pcr.mwr_pacer_on_ack(&pst, 0, 50000, 10000, 0)
+    if pst.cwnd_bytes ~= cwnd_before then
+        return 31
+    end
+    // Wraparound-safe loss_epoch_seq across 0xFFFFFFFE -> 0xFFFFFFFF -> 0
+    pst.cwnd_bytes = 40000
+    pcr.mwr_pacer_on_loss(&pst, 0xFFFFFFFE, 0xFFFFFFFF, 1200)
+    local cwnd_ep1: u32 = pst.cwnd_bytes
+    // Same flight loss (0xFFFFFFFF <= 0xFFFFFFFF) must NOT trigger second reduction
+    pst.cwnd_bytes = cwnd_ep1 + 2400
+    pcr.mwr_pacer_on_loss(&pst, 0xFFFFFFFF, 0xFFFFFFFF, 1200)
+    if pst.cwnd_bytes ~= cwnd_ep1 + 2400 then
+        return 32
+    end
+    // Next epoch across wraparound (seq 0 > 0xFFFFFFFF in serial arithmetic) MUST trigger reduction!
+    pcr.mwr_pacer_on_loss(&pst, 0, 5, 1200)
+    if pst.cwnd_bytes ~= pst.ssthresh_bytes or pst.loss_epoch_seq ~= 5 then
+        return 33
+    end
+
+    // ---- 9g (MEDIUM #9): Forged cum_ack_seq emits 0 phantom unsent sequence numbers ----
+    local forged_blk: chn.MwrChannelAckBlock
+    forged_blk.channel_id = 2
+    forged_blk.reserved0 = 0
+    forged_blk.cum_ack_seq = 500 // way outside [tx_una_seq=10 .. tx_highest=15]
+    forged_blk.sack_mask = 0
+    if chn.mwr_sack_find_missing(&forged_blk, 10, 15, &miss[0], 4) ~= 0 then
+        return 34
+    end
+    forged_blk.cum_ack_seq = 5 // below tx_una_seq - 1 (9)
+    if chn.mwr_sack_find_missing(&forged_blk, 10, 15, &miss[0], 4) ~= 0 then
+        return 35
+    end
+
+    // ---- 9h (LOW #10): Strict batch/frame flags & invalid pkt_type pre-AEAD reject ----
+    local bad_bh: chn.MwrBatchHdr
+    _p = smem.zero(&bad_bh as *u8, sizeof(chn.MwrBatchHdr))
+    bad_bh.batch_flags = chn.MWR_BF_ACK_ONLY
+    bad_bh.frame_count = 1
+    _p = smem.copy(work_buf, &bad_bh as *const u8, sizeof(chn.MwrBatchHdr))
+    local bad_br: chn.MwrBatchReader
+    local out_bh: chn.MwrBatchHdr
+    if chn.mwr_batch_open(&bad_br, work_buf as *const u8, 16, &out_bh) ~= chn.MWR_CH_ERR_INVAL then
+        return 36
+    end
+    // Invalid pkt_type 0x99 rejected in mwr_seal_packet
+    _p = smem.zero(&io as *u8, sizeof(trp.MwrPacketIo))
+    io.src = work_buf as *const u8
+    io.src_len = 16
+    io.dst = wire_buf
+    io.dst_cap = 1200
+    io.now_ms = 4000
+    io.pkt_type = 0x99
+    io.codec = trp.MWR_CODEC_RAW
+    if trp.mwr_seal_packet(&cli, &io) ~= trp.MWR_ERR_INVAL then
+        return 37
+    end
 
     return 0
 end

@@ -55,8 +55,7 @@ export const MWR_PKT_DISCONNECT:       u8 = 0x14
 
 // Cleartext header flags (unknown bits -> MWR_ERR_INVAL)
 export const MWR_CF_HAS_COOKIE:        u16 = 1
-export const MWR_CF_HAS_TICKET:        u16 = 2
-export const MWR_CF_KNOWN_MASK:        u16 = 3
+export const MWR_CF_KNOWN_MASK:        u16 = 1
 
 // Data header flags (unknown bits -> MWR_ERR_INVAL)
 export const MWR_DF_KEY_PHASE:         u8 = 1
@@ -189,6 +188,16 @@ end
 
 const assert(sizeof(MwrPeerAddr) == 24)
 
+// 24 B stateless cookie secret & epoch configuration.
+export struct MwrCookieCfg
+    key32:      *const u8 // +0x00..0x07
+    bucket_30s: u64       // +0x08..0x0F
+    key_epoch:  u32       // +0x10..0x13
+    _pad:       u32       // +0x14..0x17
+end
+
+const assert(sizeof(MwrCookieCfg) == 24)
+
 // 64 B descriptor for mwr_ticket_seal.
 export struct MwrTicketParams
     key32:           *const u8 // +0
@@ -243,7 +252,8 @@ export struct MwrSession
     rx_replay:               MwrReplayWindow // +0x98..0xBF
     has_rx:                  u8              // +0xC0
     has_rx_prev:             u8              // +0xC1
-    _pad:                    [62]u8          // +0xC2..0xFF
+    tx_rekey_pending:        u8              // +0xC2: 1 while current TX ratchet is unacknowledged
+    _pad:                    [61]u8          // +0xC3..0xFF
 end
 
 const assert(sizeof(MwrSession) == 256)
@@ -421,8 +431,49 @@ end
 
 // ---- Stateless Keyed-BLAKE3 Retry Cookies ----
 
-// Mints a 64 B MWR_PKT_RETRY_COOKIE datagram (MwrCleartextHdr 16 B + MwrRetryCookie 48 B).
-export function mwr_cookie_mint(key32: *const u8, key_epoch: u32, bucket_30s: u64, peer: *const MwrPeerAddr, cli_epub32: *const u8, out_pkt64: *u8): i32
+function mwr_init_min_noise_len(pkt_type: u8): usize
+    if pkt_type == MWR_PKT_INIT_IK then
+        return 96 // e(32) + enc(s:32+16) + enc(payload:0+16) = 96 B minimum
+    end
+    return 32 // INIT_XX: e(32) minimum
+end
+
+// Mints a 64 B MWR_PKT_RETRY_COOKIE datagram ONLY after validating that the inbound
+// INIT datagram is >= 256 B (MWR_MIN_INIT_BYTES) with a valid MwrCleartextHdr
+// (session_id == 0, valid pkt_type/flags, minimum Noise msg1 length).
+export function mwr_cookie_mint(cfg: *const MwrCookieCfg, peer: *const MwrPeerAddr, init_pkt: *const u8, init_len: usize, out_pkt64: *u8): i32
+    if init_len < MWR_MIN_INIT_BYTES then
+        return MWR_ERR_TOO_SHORT
+    end
+    if init_len > MWR_SAFE_MTU then
+        return MWR_ERR_MTU
+    end
+    local ihdr: MwrCleartextHdr
+    local _p: *u8 = smem.copy(&ihdr as *u8, init_pkt, MWR_CLEARTEXT_HDR_SIZE)
+    if ihdr.magic ~= MWR_MAGIC or ihdr.version ~= MWR_VERSION or ihdr.reserved0 ~= 0 or ihdr.session_id ~= 0 then
+        return MWR_ERR_INVAL
+    end
+    if ihdr.pkt_type ~= MWR_PKT_INIT_IK and ihdr.pkt_type ~= MWR_PKT_INIT_XX then
+        return MWR_ERR_INVAL
+    end
+    if (ihdr.flags & (0xFFFF - MWR_CF_KNOWN_MASK)) ~= 0 then
+        return MWR_ERR_INVAL
+    end
+    local plen: usize = ihdr.payload_len as usize
+    if MWR_CLEARTEXT_HDR_SIZE + plen > init_len then
+        return MWR_ERR_INVAL
+    end
+    local ck_off: usize = 0
+    if (ihdr.flags & MWR_CF_HAS_COOKIE) ~= 0 then
+        ck_off = MWR_RETRY_COOKIE_SIZE
+    end
+    local min_noise: usize = mwr_init_min_noise_len(ihdr.pkt_type)
+    if plen < ck_off + min_noise then
+        return MWR_ERR_INVAL
+    end
+
+    local cli_epub32: *const u8 = (init_pkt as usize + MWR_CLEARTEXT_HDR_SIZE + ck_off) as *const u8
+
     local hdr: MwrCleartextHdr
     hdr.magic = MWR_MAGIC
     hdr.version = MWR_VERSION
@@ -433,22 +484,22 @@ export function mwr_cookie_mint(key32: *const u8, key_epoch: u32, bucket_30s: u6
     hdr.reserved0 = 0
 
     local ck: MwrRetryCookie
-    ck.time_bucket_30s = bucket_30s
-    ck.key_epoch = key_epoch
+    ck.time_bucket_30s = cfg.bucket_30s
+    ck.key_epoch = cfg.key_epoch
     ck.reserved0 = 0
-    mwr_cookie_mac(key32, peer, bucket_30s, cli_epub32, &ck.mac_blake3[0])
+    mwr_cookie_mac(cfg.key32, peer, cfg.bucket_30s, cli_epub32, &ck.mac_blake3[0])
 
-    local _p: *u8 = smem.copy(out_pkt64, &hdr as *const u8, MWR_CLEARTEXT_HDR_SIZE)
+    _p = smem.copy(out_pkt64, &hdr as *const u8, MWR_CLEARTEXT_HDR_SIZE)
     _p = smem.copy((out_pkt64 as usize + MWR_CLEARTEXT_HDR_SIZE) as *u8, &ck as *const u8, MWR_RETRY_COOKIE_SIZE)
     return MWR_OK
 end
 
 // Validates an inbound INIT_IK / INIT_XX datagram BEFORE allocating any Noise state:
 //   1. Enforces init_len >= 256 B (MWR_MIN_INIT_BYTES) -> MWR_ERR_TOO_SHORT (silent drop!).
-//   2. Validates MwrCleartextHdr.
+//   2. Validates MwrCleartextHdr (incl. session_id == 0 and min Noise msg1 length: 96 B IK / 32 B XX).
 //   3. If MWR_CF_HAS_COOKIE is absent -> MWR_ERR_COOKIE (caller mints 64 B RETRY_COOKIE).
 //   4. Verifies rotating bucket (cur or cur-1) and constant-time BLAKE3 MAC.
-export function mwr_cookie_verify_init(init_pkt: *const u8, init_len: usize, peer: *const MwrPeerAddr, key32: *const u8, cur_bucket_30s: u64, expected_epoch: u32): i32
+export function mwr_cookie_verify_init(cfg: *const MwrCookieCfg, peer: *const MwrPeerAddr, init_pkt: *const u8, init_len: usize): i32
     if init_len < MWR_MIN_INIT_BYTES then
         return MWR_ERR_TOO_SHORT
     end
@@ -457,7 +508,7 @@ export function mwr_cookie_verify_init(init_pkt: *const u8, init_len: usize, pee
     end
     local hdr: MwrCleartextHdr
     local _ = smem.copy(&hdr as *u8, init_pkt, MWR_CLEARTEXT_HDR_SIZE)
-    if hdr.magic ~= MWR_MAGIC or hdr.version ~= MWR_VERSION or hdr.reserved0 ~= 0 then
+    if hdr.magic ~= MWR_MAGIC or hdr.version ~= MWR_VERSION or hdr.reserved0 ~= 0 or hdr.session_id ~= 0 then
         return MWR_ERR_INVAL
     end
     if hdr.pkt_type ~= MWR_PKT_INIT_IK and hdr.pkt_type ~= MWR_PKT_INIT_XX then
@@ -470,23 +521,24 @@ export function mwr_cookie_verify_init(init_pkt: *const u8, init_len: usize, pee
     if MWR_CLEARTEXT_HDR_SIZE + plen > init_len then
         return MWR_ERR_INVAL
     end
+    local min_noise: usize = mwr_init_min_noise_len(hdr.pkt_type)
     if (hdr.flags & MWR_CF_HAS_COOKIE) == 0 then
-        if plen < 32 then
+        if plen < min_noise then
             return MWR_ERR_INVAL
         end
         return MWR_ERR_COOKIE
     end
-    if plen < MWR_RETRY_COOKIE_SIZE + 32 then
+    if plen < MWR_RETRY_COOKIE_SIZE + min_noise then
         return MWR_ERR_INVAL
     end
 
     local ck: MwrRetryCookie
     local _p2: *u8 = smem.copy(&ck as *u8, (init_pkt as usize + MWR_CLEARTEXT_HDR_SIZE) as *const u8, MWR_RETRY_COOKIE_SIZE)
-    if ck.reserved0 ~= 0 or ck.key_epoch ~= expected_epoch then
+    if ck.reserved0 ~= 0 or ck.key_epoch ~= cfg.key_epoch then
         return MWR_ERR_COOKIE
     end
-    local bucket_ok: bool = (ck.time_bucket_30s == cur_bucket_30s)
-    if not bucket_ok and cur_bucket_30s > 0 and ck.time_bucket_30s == (cur_bucket_30s - 1) then
+    local bucket_ok: bool = (ck.time_bucket_30s == cfg.bucket_30s)
+    if not bucket_ok and cfg.bucket_30s > 0 and ck.time_bucket_30s == (cfg.bucket_30s - 1) then
         bucket_ok = true
     end
     if not bucket_ok then
@@ -495,7 +547,7 @@ export function mwr_cookie_verify_init(init_pkt: *const u8, init_len: usize, pee
 
     local cli_epub: *const u8 = (init_pkt as usize + MWR_CLEARTEXT_HDR_SIZE + MWR_RETRY_COOKIE_SIZE) as *const u8
     local expect_mac: [32]u8
-    mwr_cookie_mac(key32, peer, ck.time_bucket_30s, cli_epub, &expect_mac[0])
+    mwr_cookie_mac(cfg.key32, peer, ck.time_bucket_30s, cli_epub, &expect_mac[0])
     local eq: bool = smem.ct_eq(&ck.mac_blake3[0] as *const u8, &expect_mac[0] as *const u8, 32)
     smem.secure_zero(&expect_mac[0], 32)
     if not eq then
@@ -705,9 +757,17 @@ end
 
 // ---- Directional Key Ratcheting & Grace-Window Scrub ----
 
+export function mwr_session_ack_tx_rekey(sess: *MwrSession)
+    sess.tx_rekey_pending = 0
+end
+
 export function mwr_rekey_tx(sess: *MwrSession, now_ms: u64): i32
     if sess.state ~= MWR_STATE_ACTIVE then
         return MWR_ERR_STATE
+    end
+    // Forbid a second TX ratchet while the previous phase flip is unacknowledged
+    if sess.tx_rekey_pending ~= 0 then
+        return MWR_ERR_INVAL
     end
     local is_c2s: bool = (sess.is_initiator ~= 0)
     local next_k: [32]u8
@@ -715,6 +775,7 @@ export function mwr_rekey_tx(sess: *MwrSession, now_ms: u64): i32
     local _ = smem.copy(&sess.tx_key[0], &next_k[0] as *const u8, 32)
     smem.secure_zero(&next_k[0], 32)
     sess.tx_key_phase = sess.tx_key_phase ^ 1
+    sess.tx_rekey_pending = 1
     sess.key_pkts_sent = 0
     sess.key_born_ms = now_ms
     // tx_nonce is strictly session-lifetime monotonic and NEVER resets on rekey!
@@ -738,8 +799,11 @@ export function mwr_seal_packet(sess: *MwrSession, io: *MwrPacketIo): i32
     if sess.state ~= MWR_STATE_ACTIVE then
         return MWR_ERR_STATE
     end
-    if sess.tx_nonce >= MWR_MAX_NONCE then
+    if sess.tx_nonce > MWR_MAX_NONCE then
         return MWR_ERR_NONCE_EXHAUSTED
+    end
+    if io.pkt_type < MWR_PKT_DATA or io.pkt_type > MWR_PKT_DISCONNECT then
+        return MWR_ERR_INVAL
     end
     if io.src_len > MWR_MAX_UNCOMP_PAYLOAD then
         return MWR_ERR_MTU
@@ -748,16 +812,9 @@ export function mwr_seal_packet(sess: *MwrSession, io: *MwrPacketIo): i32
         return MWR_ERR_INVAL
     end
 
-    // Auto-rekey when packet or time threshold reached
-    if sess.key_pkts_sent >= MWR_REKEY_MAX_PKTS or (io.now_ms >= sess.key_born_ms and (io.now_ms - sess.key_born_ms) >= MWR_REKEY_MAX_MS) then
-        local rrc: i32 = mwr_rekey_tx(sess, io.now_ms)
-        if rrc ~= MWR_OK then
-            return rrc
-        end
-    end
-
     local pt_ptr: *const u8 = io.src
     local cipher_len: usize = io.src_len
+    local used_scratch: bool = false
 
     if io.codec == MWR_CODEC_RAW then
         if cipher_len > MWR_MAX_CIPHER_PAYLOAD then
@@ -767,6 +824,7 @@ export function mwr_seal_packet(sess: *MwrSession, io: *MwrPacketIo): i32
         if (io.scratch as usize) == 0 or io.scratch_len < MWR_SCRATCH_LZ4_MIN then
             return MWR_ERR_INVAL
         end
+        used_scratch = true
         local lcfg: lz4.Lz4CompressConfig
         lcfg.src = (io.src as usize) as u64
         lcfg.src_len = io.src_len as u64
@@ -775,6 +833,7 @@ export function mwr_seal_packet(sess: *MwrSession, io: *MwrPacketIo): i32
         lcfg.scratch = (io.scratch as usize + 1168) as u64
         local clen: usize, lok: bool = lz4.compress_cfg(&lcfg)
         if not lok or clen > MWR_MAX_CIPHER_PAYLOAD then
+            smem.secure_zero(io.scratch, 1168)
             return MWR_ERR_CODEC
         end
         pt_ptr = io.scratch as *const u8
@@ -784,8 +843,10 @@ export function mwr_seal_packet(sess: *MwrSession, io: *MwrPacketIo): i32
         if (io.scratch as usize) == 0 or io.scratch_len < MWR_SCRATCH_ZSTD_ENC_MIN then
             return MWR_ERR_INVAL
         end
+        used_scratch = true
         local zlen: usize, zrc: i64 = zstd.compress(io.src, io.src_len, io.scratch, MWR_MAX_CIPHER_PAYLOAD, (io.scratch as usize + 1168) as *u8)
         if zrc ~= 0 or zlen > MWR_MAX_CIPHER_PAYLOAD then
+            smem.secure_zero(io.scratch, 1168)
             return MWR_ERR_CODEC
         end
         pt_ptr = io.scratch as *const u8
@@ -794,7 +855,24 @@ export function mwr_seal_packet(sess: *MwrSession, io: *MwrPacketIo): i32
 
     local wire_len: usize = MWR_DATA_HDR_SIZE + cipher_len + MWR_TAG_SIZE
     if wire_len > MWR_SAFE_MTU or wire_len > io.dst_cap then
+        if used_scratch then
+            smem.secure_zero(io.scratch, 1168)
+        end
         return MWR_ERR_MTU
+    end
+
+    // Transactional auto-rekey: only AFTER all input, codec, and MTU checks succeed,
+    // and only if no previous TX ratchet is still pending peer acknowledgement.
+    if sess.tx_rekey_pending == 0 then
+        if sess.key_pkts_sent >= MWR_REKEY_MAX_PKTS or (io.now_ms >= sess.key_born_ms and (io.now_ms - sess.key_born_ms) >= MWR_REKEY_MAX_MS) then
+            local rrc: i32 = mwr_rekey_tx(sess, io.now_ms)
+            if rrc ~= MWR_OK then
+                if used_scratch then
+                    smem.secure_zero(io.scratch, 1168)
+                end
+                return rrc
+            end
+        end
     end
 
     local nonce_val: u64 = sess.tx_nonce
@@ -827,6 +905,9 @@ export function mwr_seal_packet(sess: *MwrSession, io: *MwrPacketIo): i32
     ap.tag = (io.dst as usize + MWR_DATA_HDR_SIZE + cipher_len) as u64
 
     local ok: bool = aead.seal(&ap)
+    if used_scratch then
+        smem.secure_zero(io.scratch, 1168)
+    end
     if not ok then
         return MWR_ERR_AUTH
     end
@@ -856,6 +937,9 @@ export function mwr_open_packet(sess: *MwrSession, io: *MwrPacketIo): i32
     if hdr.magic ~= MWR_MAGIC or hdr.version ~= MWR_VERSION or hdr.reserved0 ~= 0 then
         return MWR_ERR_INVAL
     end
+    if hdr.pkt_type < MWR_PKT_DATA or hdr.pkt_type > MWR_PKT_DISCONNECT then
+        return MWR_ERR_INVAL
+    end
     if (hdr.flags & (0xFF - MWR_DF_KNOWN_MASK)) ~= 0 then
         return MWR_ERR_INVAL
     end
@@ -878,22 +962,28 @@ export function mwr_open_packet(sess: *MwrSession, io: *MwrPacketIo): i32
         return MWR_ERR_MTU
     end
 
-    // Step 1: Replay pre-check BEFORE Poly1305 AEAD!
-    if not mwr_replay_check(&sess.rx_replay, sess.has_rx ~= 0, hdr.pkt_nonce) then
-        return MWR_ERR_REPLAY
-    end
-
-    // Select decrypt destination (direct into io.dst for RAW, else io.scratch[0..clen])
+    // Validate codec scratch requirements BEFORE AEAD, key ratcheting, or replay commit!
     local dec_dst: *u8 = io.dst
-    if codec ~= MWR_CODEC_RAW then
+    if codec == MWR_CODEC_RAW then
+        if plen ~= clen then
+            return MWR_ERR_INVAL
+        end
+    elseif codec == MWR_CODEC_LZ4 then
         if (io.scratch as usize) == 0 or io.scratch_len < 1168 then
             return MWR_ERR_INVAL
         end
         dec_dst = io.scratch
     else
-        if plen ~= clen then
+        // MWR_CODEC_ZSTD
+        if (io.scratch as usize) == 0 or io.scratch_len < MWR_SCRATCH_ZSTD_DEC_MIN then
             return MWR_ERR_INVAL
         end
+        dec_dst = io.scratch
+    end
+
+    // Step 1: Replay pre-check BEFORE Poly1305 AEAD!
+    if not mwr_replay_check(&sess.rx_replay, sess.has_rx ~= 0, hdr.pkt_nonce) then
+        return MWR_ERR_REPLAY
     end
 
     local nonce12: [12]u8
@@ -920,8 +1010,8 @@ export function mwr_open_packet(sess: *MwrSession, io: *MwrPacketIo): i32
             ap.key = (&sess.rx_key_prev[0] as usize) as u64
             authed = aead.open(&ap)
         end
-        // Case B2: Peer ratcheted to next key phase
-        if not authed then
+        // Case B2: Peer ratcheted to next key phase (only for nonces strictly past previous boundary)
+        if not authed and (sess.has_rx == 0 or hdr.pkt_nonce > sess.rx_rekey_boundary_nonce) then
             local rx_is_c2s: bool = (sess.is_initiator == 0)
             local rx_next: [32]u8
             mwr_derive_rekey(&sess.rx_key[0] as *const u8, rx_is_c2s, &rx_next[0])
@@ -940,6 +1030,9 @@ export function mwr_open_packet(sess: *MwrSession, io: *MwrPacketIo): i32
     end
 
     if not authed then
+        if codec ~= MWR_CODEC_RAW then
+            smem.secure_zero(io.scratch, 1168)
+        end
         return MWR_ERR_AUTH
     end
 
@@ -947,19 +1040,23 @@ export function mwr_open_packet(sess: *MwrSession, io: *MwrPacketIo): i32
     mwr_replay_commit(&sess.rx_replay, sess.has_rx ~= 0, hdr.pkt_nonce)
     sess.has_rx = 1
     sess.last_rx_ms = io.now_ms
+    if hdr.pkt_type == MWR_PKT_REKEY_COMMIT then
+        sess.tx_rekey_pending = 0
+    end
 
-    // Step 3: Stateless decompression
+    // Step 3: Stateless decompression (scrubbing scratch & partial dst on error)
     if codec == MWR_CODEC_LZ4 then
         local dlen: usize, dok: bool = lz4.decompress(dec_dst as *const u8, clen, io.dst, plen)
+        smem.secure_zero(io.scratch, 1168)
         if not dok or dlen ~= plen then
+            smem.secure_zero(io.dst, plen)
             return MWR_ERR_CODEC
         end
     elseif codec == MWR_CODEC_ZSTD then
-        if io.scratch_len < MWR_SCRATCH_ZSTD_DEC_MIN then
-            return MWR_ERR_INVAL
-        end
         local zlen: usize, zrc: i64 = zstd.decompress(dec_dst as *const u8, clen, io.dst, plen, (io.scratch as usize + 1168) as *u8)
+        smem.secure_zero(io.scratch, 1168)
         if zrc ~= 0 or zlen ~= plen then
+            smem.secure_zero(io.dst, plen)
             return MWR_ERR_CODEC
         end
     end

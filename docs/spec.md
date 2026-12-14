@@ -39,21 +39,21 @@ All wire and in-memory structures are **little-endian**, naturally aligned C-lay
 | `+0x00` | `4` | `magic` | `MWR_MAGIC` (`0x3152574D`) |
 | `+0x04` | `1` | `version` | `1` |
 | `+0x05` | `1` | `pkt_type` | `0x01=INIT_IK`, `0x02=INIT_XX`, `0x03=RETRY_COOKIE`, `0x04=RESP_IK`, `0x05=RESP_XX`, `0x06=FIN_XX` |
-| `+0x06` | `2` | `flags` | Bit 0: `HAS_COOKIE`, Bit 1: `HAS_TICKET` (mask `0x0003`) |
-| `+0x08` | `4` | `session_id` | `0` on initial C→S; server-assigned on `RESP_*` |
-| `+0x0C` | `2` | `payload_len` | Trailing payload bytes (`16 + payload_len <= udp_len <= 1200`) |
+| `+0x06` | `2` | `flags` | Bit 0: `HAS_COOKIE` (mask `0x0001`) |
+| `+0x08` | `4` | `session_id` | **Must be `0`** on `INIT_IK`/`INIT_XX`; authenticated `session_id` is delivered inside the encrypted Noise `RESP_*` payload (never trusted from cleartext headers) |
+| `+0x0C` | `2` | `payload_len` | Trailing payload bytes (`16 + payload_len <= udp_len <= 1200`; minimum Noise msg1 length `96 B` for `INIT_IK`, `32 B` for `INIT_XX`) |
 | `+0x0E` | `2` | `reserved0` | Must be `0` |
 
 **`MwrRetryCookie` (`48 B`)** — Stateless anti-amplification token (`RETRY_COOKIE` datagram = `16 + 48 = 64 B`):
 
 | Offset | Size | Field | Description |
 | :--- | ---: | :--- | :--- |
-| `+0x00` | `8` | `time_bucket_30s` | `floor(unix_sec / 30)`; server accepts `{cur, cur - 1}` |
+| `+0x00` | `8` | `time_bucket_30s` | `floor(unix_sec / 30)`; server accepts `{cur, cur - 1}` (60 s max lifetime) |
 | `+0x08` | `4` | `key_epoch` | Rotating server cookie secret epoch |
 | `+0x0C` | `4` | `reserved0` | Must be `0` |
 | `+0x10` | `32` | `mac_blake3` | `BLAKE3_KEYED(cookie_key, ip16 \|\| le16(port) \|\| le64(bucket) \|\| cli_epub32)` |
 
-Clients **MUST** zero-pad `INIT_IK` and `INIT_XX` datagrams to at least `256 B`. Servers **MUST** silently drop any `INIT_IK`/`INIT_XX` with `udp_len < 256` before minting a cookie or touching Noise state.
+Clients **MUST** zero-pad `INIT_IK` and `INIT_XX` datagrams to at least `256 B`. Both `mwr_cookie_mint` and `mwr_cookie_verify_init` enforce `udp_len >= 256` (`64 / 256 = 0.25×` hard amplification cap), `hdr.session_id == 0`, and minimum Noise msg1 lengths before touching Noise state. Servers accepting handover tickets across the 60 s cookie window **SHOULD** maintain a bounded 60 s replay cache keyed by `(cli_epub32, ticket_nonce12)` to reject replayed `INIT_IK` handshakes.
 
 ### 2.2 Generic AEAD Handover Ticket
 
@@ -93,13 +93,13 @@ Wire layout: `[MwrDataHdr (24 B)][AEAD Ciphertext (cipher_len B)][Poly1305 Tag (
 ### 2.4 Replay Window & Key Rotation
 
 **`MwrReplayWindow` (`40 B`)**: `highest_nonce: u64` + `bitmap: [4]u64` (bit `i` = 1 iff `highest_nonce - i` was authenticated, `0 <= i < 256`).
-1. **Pre-check before AEAD**: Drop stale (`delta >= 256`) or duplicate (`bitmap[delta] == 1`) nonces before invoking Poly1305.
-2. **Phase-aware AEAD open**:
+1. **Pre-AEAD Validation & Replay Pre-check**: Validate `pkt_type in 0x10..0x14`, flags, codec, MTU, and required codec scratch capacity (`MWR_SCRATCH_ZSTD_DEC_MIN` for `ZSTD`) **before** AEAD so undersized caller scratch never burns a valid nonce. Drop stale (`delta >= 256`) or duplicate (`bitmap[delta] == 1`) nonces before invoking Poly1305.
+2. **Phase-aware AEAD Open**:
    - If `hdr_phase == rx_key_phase`: open with `rx_key`.
-   - If `hdr_phase != rx_key_phase`: if `has_rx_prev` and `pkt_nonce < rx_rekey_boundary_nonce` and `now_ms <= rekey_grace_until_ms`, try `rx_key_prev`. Otherwise derive `rx_key_next = BLAKE3_KDF(rx_key, directional_ctx)` and try `rx_key_next`; **only if authentication succeeds**, promote `rx_key_prev = rx_key`, `rx_key = rx_key_next`, `rx_key_phase = hdr_phase`, `rx_rekey_boundary_nonce = pkt_nonce`, `rekey_grace_until_ms = now_ms + 5000`.
+   - If `hdr_phase != rx_key_phase`: if `has_rx_prev` and `pkt_nonce < rx_rekey_boundary_nonce` and `now_ms <= rekey_grace_until_ms`, try `rx_key_prev`. Otherwise, only if `has_rx == 0` or `pkt_nonce > rx_rekey_boundary_nonce`, derive `rx_key_next = BLAKE3_KDF(rx_key, directional_ctx)` and try `rx_key_next`; **only if authentication succeeds**, promote `rx_key_prev = rx_key`, `rx_key = rx_key_next`, `rx_key_phase = hdr_phase`, `rx_rekey_boundary_nonce = pkt_nonce`, `rekey_grace_until_ms = now_ms + 5000`.
    - Once `now_ms > rekey_grace_until_ms`, `rx_key_prev` is explicitly zero-scrubbed (`secure_zero`).
-3. **Commit after AEAD**: Update `MwrReplayWindow` **only after** Poly1305 succeeds.
-4. **Nonce monotonicity**: `tx_nonce` never resets on rekey; exhausting `2^64 - 2` returns `MWR_ERR_NONCE_EXHAUSTED`.
+3. **Commit after AEAD & Scratch Scrubbing**: Update `MwrReplayWindow` **only after** Poly1305 succeeds. An authenticated `MWR_PKT_REKEY_COMMIT` clears `tx_rekey_pending`. Intermediate codec scratch (`io.scratch[0..1168]`) is zero-scrubbed on both success and error paths, and `io.dst[0..plain_len]` is zero-scrubbed if decompression fails.
+4. **Transactional Single-in-Flight TX Ratchet & Nonce Monotonicity**: Auto-rekey runs only after all input, compression, and MTU checks succeed. Only one unacknowledged TX key-phase ratchet (`tx_rekey_pending == 1`) may be in flight at a time, preventing 1-bit `KEY_PHASE` desynchronization. `tx_nonce` never resets on rekey (`0 .. 2^64 - 2`; exceeding `MWR_MAX_NONCE` returns `MWR_ERR_NONCE_EXHAUSTED`).
 
 ---
 
@@ -118,20 +118,20 @@ Multiwire multiplexes six independent channels inside each decrypted `MWR_PKT_DA
 
 ### 3.1 Framing Headers
 
-- **`MwrBatchHdr` (`16 B`)**: `ack_bitmap: u32 (+0)`, `ack_pkt_seq: u32 (+4)`, `server_tick: u32 (+8)`, `frame_count: u8 (+12)`, `batch_flags: u8 (+13)`, `tx_delay_us16: u16 (+14)`.
-- **`MwrChannelFrameHdr` (`8 B`)**: `channel_id: u8 (+0)`, `frame_flags: u8 (+1)`, `opcode: u16 (+2)`, `chan_seq: u16 (+4)`, `body_len: u16 (+6)`.
-  - `frame_flags`: Bit 0 `IS_FRAGMENT`, Bit 1 `FRAG_FIRST`, Bit 2 `FRAG_LAST`, Bit 3 `ZSTD_BULK` (mask `0x0F`).
-- **`MwrFragPrefix` (`8 B`)** (immediately after `MwrChannelFrameHdr` when `FRAG_FIRST` is set): `msg_id: u16 (+0)`, `frag_count: u16 (+2, 1..4096)`, `total_bytes: u32 (+4, <= 4 MiB)`.
-- **`MwrChannelAckBlock` (`8 B`)** (appended after all `frame_count` frames when `MWR_BF_HAS_CHAN_ACKS` is set): `channel_id: u8 (+0, 2..5)`, `reserved0: u8 (+1, must be 0)`, `cum_ack_seq: u16 (+2)`, `sack_mask: u32 (+4)` (bit `i` = 1 iff `cum_ack_seq + 1 + i` received).
+- **`MwrBatchHdr` (`16 B`)**: `ack_bitmap: u32 (+0)`, `ack_pkt_seq: u32 (+4)`, `server_tick: u32 (+8)`, `frame_count: u8 (+12)`, `batch_flags: u8 (+13)`, `tx_delay_us16: u16 (+14)`. `MWR_BF_ACK_ONLY` requires `frame_count == 0`; `MWR_BF_HAS_CHAN_ACKS` requires at least one unique `MwrChannelAckBlock` and exact `pos == len` consumption.
+- **`MwrChannelFrameHdr` (`8 B`)**: `channel_id: u8 (+0)`, `frame_flags: u8 (+1)`, `opcode: u16 (+2)`, `chan_seq: u16 (+4, initial sequence = 1)`, `body_len: u16 (+6)`.
+  - `frame_flags`: Bit 0 `IS_FRAGMENT`, Bit 1 `FRAG_FIRST`, Bit 2 `FRAG_LAST`, Bit 3 `ZSTD_BULK` (mask `0x0F`). Non-fragment frames (`IS_FRAGMENT == 0`) must have `frame_flags == 0`; fragments are permitted only on reliable channels (`Ch 2..5`).
+- **`MwrFragPrefix` (`8 B`)** (immediately after `MwrChannelFrameHdr` when `FRAG_FIRST` is set): `msg_id: u16 (+0)`, `frag_count: u16 (+2, 1..4096)`, `total_bytes: u32 (+4, <= 4 MiB)`. Geometry `(frag_count - 1) * chunk_size < total_bytes <= frag_count * chunk_size` and `FRAG_LAST <=> (frag_idx + 1 == frag_count)` are validated atomically before activating reassembly. Every fragment write is strictly bounded by `total_bytes`.
+- **`MwrChannelAckBlock` (`8 B`)** (appended after all `frame_count` frames when `MWR_BF_HAS_CHAN_ACKS` is set): `channel_id: u8 (+0, 2..5)`, `reserved0: u8 (+1, must be 0)`, `cum_ack_seq: u16 (+2)`, `sack_mask: u32 (+4)` (bit `i` = 1 iff `cum_ack_seq + 1 + i` received). Receivers **MUST** gate `mwr_sack_on_rx` on `mwr_frag_reasm_feed >= 0` for fragmented frames (preventing Fragment #0 loss deadlock), and senders bound `mwr_sack_find_missing` to `[tx_una_seq - 1, tx_highest_seq]` so forged `cum_ack_seq` values emit zero phantom retransmissions.
 
 ---
 
 ## 4. Westwood+ Congestion Pacer (`MwrCongestionState`, `48 B`)
 
-- **RTT**: Subtracts peer dwell time (`tx_delay_us16 * 16 µs`), tracks `min_rtt_us`, and maintains RFC 6298 `srtt_us` / `rttvar_us` (`RTO = max(200 ms, srtt + 4 * rttvar)`).
-- **Bandwidth Estimate**: Low-pass filtered `bwe_bps = (7 * bwe_bps + sample_bps) >> 3`.
+- **RTT (RFC 9002 Anti-Poisoning)**: Updates `min_rtt_us` from `raw_rtt_us` **before** subtracting peer dwell time (`tx_delay_us16 * 16 µs`), and clamps `adj_rtt = max(min_rtt_us, raw_rtt_us - dwell_us)` so spoofed peer delays cannot poison `min_rtt_us` or `srtt_us`. Maintains RFC 6298 `srtt_us` / `rttvar_us` (`RTO = max(200 ms, srtt + 4 * rttvar)`).
+- **Bandwidth Estimate**: Low-pass filtered `bwe_bps = (7 * bwe_bps + sample_bps) >> 3`. Zero-byte ACKs (`acked_bytes == 0`) update RTT only and never alter `bwe_bps` or `cwnd_bytes`.
 - **Token-Bucket Pacing**: `pacing_rate_bps = clamp(bwe_bps * 1.15, 32 KiB/s, 10 MiB/s)`; each send advances `next_send_us = max(now_us, next_send_us) + (pkt_bytes * 1_000_000) / pacing_rate_bps`.
-- **Loss Recovery**: Once per loss epoch, sets `ssthresh_bytes = cwnd_bytes = max(4 * 1200, (bwe_bps * min_rtt_us) / 1_000_000)`.
+- **Loss Recovery**: Uses wraparound-safe 32-bit serial comparison `((pkt_seq - loss_epoch_seq) as i32) > 0` and anchors `loss_epoch_seq = highest_sent_seq` once per recovery epoch, setting `ssthresh_bytes = cwnd_bytes = max(4 * 1200, (bwe_bps * min_rtt_us) / 1_000_000)`.
 
 ---
 

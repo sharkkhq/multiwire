@@ -40,8 +40,7 @@ MWR_PKT_REKEY_COMMIT = 18
 MWR_PKT_MIGRATE = 19
 MWR_PKT_DISCONNECT = 20
 MWR_CF_HAS_COOKIE = 1
-MWR_CF_HAS_TICKET = 2
-MWR_CF_KNOWN_MASK = 3
+MWR_CF_KNOWN_MASK = 1
 MWR_DF_KEY_PHASE = 1
 MWR_DF_CODEC_MASK = 6
 MWR_DF_ECN_ECHO = 8
@@ -153,6 +152,18 @@ assert MwrPeerAddr.ip16 == 0
 assert MwrPeerAddr.port == 16
 assert MwrPeerAddr._pad == 18
 
+struct MwrCookieCfg, layout=c
+    key32: u64 // hydro: *const u8
+    bucket_30s: u64
+    key_epoch: u32
+    _pad: u32
+end
+assert MwrCookieCfg.SIZE == 24
+assert MwrCookieCfg.key32 == 0
+assert MwrCookieCfg.bucket_30s == 8
+assert MwrCookieCfg.key_epoch == 16
+assert MwrCookieCfg._pad == 20
+
 struct MwrTicketParams, layout=c
     key32: u64 // hydro: *const u8
     nonce12: u64 // hydro: *const u8
@@ -225,7 +236,8 @@ struct MwrSession, layout=c
     rx_replay: MwrReplayWindow
     has_rx: u8
     has_rx_prev: u8
-    _pad: u8[62] // hydro: [62]u8
+    tx_rekey_pending: u8
+    _pad: u8[61] // hydro: [61]u8
 end
 assert MwrSession.SIZE == 256
 assert MwrSession.session_id == 0
@@ -245,7 +257,8 @@ assert MwrSession.last_rx_ms == 144
 assert MwrSession.rx_replay == 152
 assert MwrSession.has_rx == 192
 assert MwrSession.has_rx_prev == 193
-assert MwrSession._pad == 194
+assert MwrSession.tx_rekey_pending == 194
+assert MwrSession._pad == 195
 
 contract mwr_fill_prologue
     inputs    abi.arg0
@@ -298,16 +311,22 @@ contract mwr_replay_commit
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
 end
-// hydro: function mwr_cookie_mint(key32: *const u8, key_epoch: u32, bucket_30s: u64, peer: *const MwrPeerAddr, cli_epub32: *const u8, out_pkt64: *u8): i32
-contract mwr_cookie_mint
-    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5
+contract mwr_init_min_noise_len
+    inputs    abi.arg0
     outputs   abi.ret0
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
 end
-// hydro: function mwr_cookie_verify_init(init_pkt: *const u8, init_len: usize, peer: *const MwrPeerAddr, key32: *const u8, cur_bucket_30s: u64, expected_epoch: u32): i32
+// hydro: function mwr_cookie_mint(cfg: *const MwrCookieCfg, peer: *const MwrPeerAddr, init_pkt: *const u8, init_len: usize, out_pkt64: *u8): i32
+contract mwr_cookie_mint
+    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
+    outputs   abi.ret0
+    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
+    stack_net 0
+end
+// hydro: function mwr_cookie_verify_init(cfg: *const MwrCookieCfg, peer: *const MwrPeerAddr, init_pkt: *const u8, init_len: usize): i32
 contract mwr_cookie_verify_init
-    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5
+    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
     outputs   abi.ret0
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
@@ -365,6 +384,13 @@ end
 contract mwr_ticket_open
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5
     outputs   abi.ret0, abi.ret1
+    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
+    stack_net 0
+end
+// hydro: function mwr_session_ack_tx_rekey(sess: *MwrSession)
+contract mwr_session_ack_tx_rekey
+    inputs    abi.arg0
+    outputs   none
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
 end
@@ -1202,84 +1228,218 @@ mwr_replay_commit:
     end
 
 align 4
+mwr_init_min_noise_len:
+    do
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let r0 @ abi.ret0, r1 @ abi.ret1
+        let t0 @ abi.t0, t1 @ abi.t1
+        let r_s0 @ abi.s0
+        frame save abi.s0, align 16
+            r_s0 := a0
+            r_s0 = zext8(r_s0)
+            if r_s0 == 1 then
+            t0 = 96
+            r0 := t0
+            goto .ret
+            end
+            t0 = 32
+            r0 := t0
+        .ret:
+        end
+        ret
+    end
+
+align 4
 mwr_cookie_mint:
     do
         let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l4: u64, l6: u8[16], l7: u8[48], l8: u64, e0: u64), align 16
-            r_s2 := a0
-            r_s3 := a1
-            r_s3:32 := r_s3:32
-            r_s0 := a2
-            r_s4 := a3
-            mem64[stack + frame.l4] = a4
-            r_s1 := a5
-            addr_stack @t0, frame.l6
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u64, l5: u8[16], l6: u64, l7: u64, l9: u64, l10: u64, l11: u8[16], l12: u8[48], e0: u64), align 16
+            r_s0 := a0
+            mem64[stack + frame.l1] = a1
+            r_s3 := a2
+            r_s1 := a3
+            r_s4 := a4
+            if r_s1 <u 256 then
+            movi @t0, 18446744073709551614
+            r0 := t0
+            goto .ret
+            end
+            if r_s1 >u 1200 then
+            movi @t0, 18446744073709551613
+            r0 := t0
+            goto .ret
+            end
+            addr_stack @t0, frame.l5
+            a0 := t0
+            a1 := r_s3
+            a2 = 16
+            invoke smem.copy
+            t0 := r0
+            mem64[stack + frame.l6] = t0
+            addr_stack @t0, frame.l5
+            t0 = mem32[t0]
+            movi @t1, 827479885
+            if t0 ~= t1 then
+                goto .L10
+            end
+            addr_stack @t0, frame.l5
+            t0 = mem8[t0 + 4]
+            if t0 ~= 1 then
+                goto .L10
+            end
+            addr_stack @t0, frame.l5
+            t0 = mem16[t0 + 14]
+            if t0 ~= 0 then
+                goto .L10
+            end
+            addr_stack @t0, frame.l5
+            t0 = mem32[t0 + 8]
+            if t0 == 0 then
+                goto .L9
+            end
+            .L10:
+            movi @t0, 18446744073709551615
+            r0 := t0
+            goto .ret
+            .L9:
+            addr_stack @t0, frame.l5
+            t0 = mem8[t0 + 5]
+            if t0 == 1 then
+                goto .L11
+            end
+            addr_stack @t0, frame.l5
+            t0 = mem8[t0 + 5]
+            if t0 == 2 then
+                goto .L11
+            end
+            movi @t0, 18446744073709551615
+            r0 := t0
+            goto .ret
+            .L11:
+            addr_stack @t0, frame.l5
+            t0 = mem16[t0 + 6]
+            mem64[stack + frame.e0] = t0
+            t0 = 65535
+            t0 -= 1
+            t0 = zext16(t0)
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            t0 &= t1
+            if t0 ~= 0 then
+            movi @t0, 18446744073709551615
+            r0 := t0
+            goto .ret
+            end
+            addr_stack @t0, frame.l5
+            t0 = mem16[t0 + 12]
+            mem64[stack + frame.l7] = t0
+            t0 = 16
+            t1 = mem64[stack + frame.l7]
+            t0 += t1
+            if t0 >u r_s1 then
+            movi @t0, 18446744073709551615
+            r0 := t0
+            goto .ret
+            end
+            r_s2 = 0
+            addr_stack @t0, frame.l5
+            t0 = mem16[t0 + 6]
+            t1 = 1
+            t0 &= t1
+            if t0 ~= 0 then
+            r_s2 = 48
+            end
+            addr_stack @t0, frame.l5
+            t0 = mem8[t0 + 5]
+            a0 := t0
+            invoke mwr_init_min_noise_len
+            t0 := r0
+            mem64[stack + frame.l9] = t0
+            t0 = mem64[stack + frame.l7]
+            mem64[stack + frame.e0] = t0
+            t0 := r_s2
+            t1 = mem64[stack + frame.l9]
+            t0 += t1
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            if t0 <u t1 then
+            movi @t0, 18446744073709551615
+            r0 := t0
+            goto .ret
+            end
+            t0 := r_s3
+            t0 += 16
+            t0 += r_s2
+            mem64[stack + frame.l10] = t0
+            addr_stack @t0, frame.l11
             mem64[stack + frame.e0] = t0
             movi @t0, 827479885
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l6
+            addr_stack @t0, frame.l11
             t0 += 4
             mem64[stack + frame.e0] = t0
             t0 = 1
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-            addr_stack @t0, frame.l6
+            addr_stack @t0, frame.l11
             t0 += 5
             mem64[stack + frame.e0] = t0
             t0 = 3
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-            addr_stack @t0, frame.l6
+            addr_stack @t0, frame.l11
             t0 += 6
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            addr_stack @t0, frame.l6
+            addr_stack @t0, frame.l11
             t0 += 8
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l6
+            addr_stack @t0, frame.l11
             t0 += 12
             mem64[stack + frame.e0] = t0
             t0 = 48
             t0 = zext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            addr_stack @t0, frame.l6
+            addr_stack @t0, frame.l11
             t0 += 14
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            addr_stack @t0, frame.l7
+            addr_stack @t0, frame.l12
             mem64[stack + frame.e0] = t0
-            t0 := r_s0
+            t0 = mem64[r_s0 + 8]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
-            addr_stack @t0, frame.l7
+            addr_stack @t0, frame.l12
             t0 += 8
             mem64[stack + frame.e0] = t0
-            t0 := r_s3
+            t0 = mem32[r_s0 + 16]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l7
+            addr_stack @t0, frame.l12
             t0 += 12
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            a0 := r_s2
-            a1 := r_s4
-            a2 := r_s0
-            a3 = mem64[stack + frame.l4]
-            addr_stack @t0, frame.l7
+            t0 = mem64[r_s0]
+            a0 := t0
+            a1 = mem64[stack + frame.l1]
+            t0 = mem64[r_s0 + 8]
+            a2 := t0
+            a3 = mem64[stack + frame.l10]
+            addr_stack @t0, frame.l12
             t0 += 16
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -1287,22 +1447,22 @@ mwr_cookie_mint:
             t0 += t1
             a4 := t0
             invoke mwr_cookie_mac
-            a0 := r_s1
-            addr_stack @t0, frame.l6
+            a0 := r_s4
+            addr_stack @t0, frame.l11
             a1 := t0
             a2 = 16
             invoke smem.copy
             t0 := r0
-            mem64[stack + frame.l8] = t0
-            t0 := r_s1
+            mem64[stack + frame.l6] = t0
+            t0 := r_s4
             t0 += 16
             a0 := t0
-            addr_stack @t0, frame.l7
+            addr_stack @t0, frame.l12
             a1 := t0
             a2 = 48
             invoke smem.copy
             t0 := r0
-            mem64[stack + frame.l8] = t0
+            mem64[stack + frame.l6] = t0
             t0 = 0
             r0 := t0
         .ret:
@@ -1317,72 +1477,73 @@ mwr_cookie_verify_init:
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u64, l3: u64, l5: u64, l6: u8[16], l7: u64, l9: u8[48], l10: u64, l12: u64, l13: u8[32], l14: u64, e0: u64), align 16
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u64, l4: u8[16], l5: u64, l7: u64, l8: u8[48], l9: u64, l11: u64, l12: u8[32], l13: u64, e0: u64), align 16
             r_s0 := a0
-            r_s1 := a1
-            mem64[stack + frame.l2] = a2
-            mem64[stack + frame.l3] = a3
-            r_s2 := a4
-            t0 := a5
-            t0:32 := t0:32
-            mem64[stack + frame.l5] = t0
-            if r_s1 <u 256 then
+            mem64[stack + frame.l1] = a1
+            r_s1 := a2
+            r_s2 := a3
+            if r_s2 <u 256 then
             movi @t0, 18446744073709551614
             r0 := t0
             goto .ret
             end
-            if r_s1 >u 1200 then
+            if r_s2 >u 1200 then
             movi @t0, 18446744073709551613
             r0 := t0
             goto .ret
             end
-            addr_stack @t0, frame.l6
+            addr_stack @t0, frame.l4
             a0 := t0
-            a1 := r_s0
+            a1 := r_s1
             a2 = 16
             invoke smem.copy
             t0 := r0
-            mem64[stack + frame.l7] = t0
-            addr_stack @t0, frame.l6
+            mem64[stack + frame.l5] = t0
+            addr_stack @t0, frame.l4
             t0 = mem32[t0]
             movi @t1, 827479885
             if t0 ~= t1 then
-                goto .L10
+                goto .L13
             end
-            addr_stack @t0, frame.l6
+            addr_stack @t0, frame.l4
             t0 = mem8[t0 + 4]
             if t0 ~= 1 then
-                goto .L10
+                goto .L13
             end
-            addr_stack @t0, frame.l6
+            addr_stack @t0, frame.l4
             t0 = mem16[t0 + 14]
-            if t0 == 0 then
-                goto .L9
+            if t0 ~= 0 then
+                goto .L13
             end
-            .L10:
+            addr_stack @t0, frame.l4
+            t0 = mem32[t0 + 8]
+            if t0 == 0 then
+                goto .L12
+            end
+            .L13:
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
-            .L9:
-            addr_stack @t0, frame.l6
+            .L12:
+            addr_stack @t0, frame.l4
             t0 = mem8[t0 + 5]
             if t0 == 1 then
-                goto .L11
+                goto .L14
             end
-            addr_stack @t0, frame.l6
+            addr_stack @t0, frame.l4
             t0 = mem8[t0 + 5]
             if t0 == 2 then
-                goto .L11
+                goto .L14
             end
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
-            .L11:
-            addr_stack @t0, frame.l6
+            .L14:
+            addr_stack @t0, frame.l4
             t0 = mem16[t0 + 6]
             mem64[stack + frame.e0] = t0
             t0 = 65535
-            t0 -= 3
+            t0 -= 1
             t0 = zext16(t0)
             t1 := t0
             t0 = mem64[stack + frame.e0]
@@ -1392,22 +1553,29 @@ mwr_cookie_verify_init:
             r0 := t0
             goto .ret
             end
-            addr_stack @t0, frame.l6
+            addr_stack @t0, frame.l4
             t0 = mem16[t0 + 12]
             r_s3 := t0
             t0 = 16
             t0 += r_s3
-            if t0 >u r_s1 then
+            if t0 >u r_s2 then
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             end
-            addr_stack @t0, frame.l6
+            addr_stack @t0, frame.l4
+            t0 = mem8[t0 + 5]
+            a0 := t0
+            invoke mwr_init_min_noise_len
+            t0 := r0
+            mem64[stack + frame.l7] = t0
+            addr_stack @t0, frame.l4
             t0 = mem16[t0 + 6]
             t1 = 1
             t0 &= t1
             if t0 == 0 then
-            if r_s3 <u 32 then
+            t0 = mem64[stack + frame.l7]
+            if r_s3 <u t0 then
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
@@ -1417,40 +1585,47 @@ mwr_cookie_verify_init:
             goto .ret
             end
             t0 = 48
-            t0 += 32
+            t1 = mem64[stack + frame.l7]
+            t0 += t1
             if r_s3 <u t0 then
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             end
-            addr_stack @t0, frame.l9
+            addr_stack @t0, frame.l8
             a0 := t0
-            t0 := r_s0
+            t0 := r_s1
             t0 += 16
             a1 := t0
             a2 = 48
             invoke smem.copy
             t0 := r0
-            mem64[stack + frame.l10] = t0
-            addr_stack @t0, frame.l9
+            mem64[stack + frame.l9] = t0
+            addr_stack @t0, frame.l8
             t0 = mem32[t0 + 12]
             if t0 ~= 0 then
-                goto .L13
+                goto .L16
             end
-            addr_stack @t0, frame.l9
+            addr_stack @t0, frame.l8
             t0 = mem32[t0 + 8]
-            t1 = mem64[stack + frame.l5]
+            mem64[stack + frame.e0] = t0
+            t0 = mem32[r_s0 + 16]
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
             if t0 == t1 then
-                goto .L12
+                goto .L15
             end
-            .L13:
+            .L16:
             movi @t0, 18446744073709551612
             r0 := t0
             goto .ret
-            .L12:
-            addr_stack @t0, frame.l9
+            .L15:
+            addr_stack @t0, frame.l8
             t0 = mem64[t0]
-            t1 := r_s2
+            mem64[stack + frame.e0] = t0
+            t0 = mem64[r_s0 + 8]
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
             if t0 == t1 then
                 t0 = 1
             else
@@ -1458,55 +1633,57 @@ mwr_cookie_verify_init:
             end
             r_s4 := t0
             if r_s4 ~= 0 then
-                goto .L14
+                goto .L17
             end
-            if r_s2 <=u 0 then
-                goto .L14
+            t0 = mem64[r_s0 + 8]
+            if t0 <=u 0 then
+                goto .L17
             end
-            addr_stack @t0, frame.l9
+            addr_stack @t0, frame.l8
             t0 = mem64[t0]
             mem64[stack + frame.e0] = t0
-            t0 := r_s2
+            t0 = mem64[r_s0 + 8]
             t0 -= 1
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 ~= t1 then
-                goto .L14
+                goto .L17
             end
             r_s4 = 1
-            .L14:
+            .L17:
             if r_s4 ~= 0 then
-                goto .L15
+                goto .L18
             end
             movi @t0, 18446744073709551612
             r0 := t0
             goto .ret
-            .L15:
-            t0 := r_s0
+            .L18:
+            t0 := r_s1
             t0 += 16
             t0 += 48
-            mem64[stack + frame.l12] = t0
-            a0 = mem64[stack + frame.l3]
-            a1 = mem64[stack + frame.l2]
-            addr_stack @t0, frame.l9
+            mem64[stack + frame.l11] = t0
+            t0 = mem64[r_s0]
+            a0 := t0
+            a1 = mem64[stack + frame.l1]
+            addr_stack @t0, frame.l8
             t0 = mem64[t0]
             a2 := t0
-            a3 = mem64[stack + frame.l12]
-            addr_stack @t0, frame.l13
+            a3 = mem64[stack + frame.l11]
+            addr_stack @t0, frame.l12
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             t0 += t1
             a4 := t0
             invoke mwr_cookie_mac
-            addr_stack @t0, frame.l9
+            addr_stack @t0, frame.l8
             t0 += 16
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             t0 += t1
             a0 := t0
-            addr_stack @t0, frame.l13
+            addr_stack @t0, frame.l12
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
@@ -1515,8 +1692,8 @@ mwr_cookie_verify_init:
             a2 = 32
             invoke smem.ct_eq
             t0 := r0
-            mem64[stack + frame.l14] = t0
-            addr_stack @t0, frame.l13
+            mem64[stack + frame.l13] = t0
+            addr_stack @t0, frame.l12
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
@@ -1524,14 +1701,14 @@ mwr_cookie_verify_init:
             a0 := t0
             a1 = 32
             invoke smem.secure_zero
-            t0 = mem64[stack + frame.l14]
+            t0 = mem64[stack + frame.l13]
             if t0 ~= 0 then
-                goto .L16
+                goto .L19
             end
             movi @t0, 18446744073709551612
             r0 := t0
             goto .ret
-            .L16:
+            .L19:
             t0 = 0
             r0 := t0
         .ret:
@@ -1555,10 +1732,10 @@ mwr_build_init_pkt:
             r_s3 := a4
             mem64[stack + frame.l5] = a5
             if r_s4 == 1 then
-                goto .L17
+                goto .L20
             end
             if r_s4 == 2 then
-                goto .L17
+                goto .L20
             end
             t0 = 0
             mem64[stack + frame.e0] = t0
@@ -1566,7 +1743,7 @@ mwr_build_init_pkt:
             r1 := t0
             r0 = mem64[stack + frame.e0]
             goto .ret
-            .L17:
+            .L20:
             if r_s2 <u 32 then
             t0 = 0
             mem64[stack + frame.e0] = t0
@@ -1794,12 +1971,12 @@ mwr_hs_init:
             mem64[stack + frame.l8] = t0
             t0 = mem64[stack + frame.l8]
             if t0 ~= 0 then
-                goto .L18
+                goto .L21
             end
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
-            .L18:
+            .L21:
             t0 = 0
             r0 := t0
         .ret:
@@ -1830,7 +2007,7 @@ mwr_hs_write:
             mem64[stack + frame.l6] = r1
             t0 = mem64[stack + frame.l6]
             if t0 ~= 0 then
-                goto .L19
+                goto .L22
             end
             t0 = 0
             mem64[stack + frame.e0] = t0
@@ -1838,7 +2015,7 @@ mwr_hs_write:
             r1 := t0
             r0 = mem64[stack + frame.e0]
             goto .ret
-            .L19:
+            .L22:
             t0 = mem64[stack + frame.l5]
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -1872,7 +2049,7 @@ mwr_hs_read:
             mem64[stack + frame.l6] = r1
             t0 = mem64[stack + frame.l6]
             if t0 ~= 0 then
-                goto .L20
+                goto .L23
             end
             t0 = 0
             mem64[stack + frame.e0] = t0
@@ -1880,7 +2057,7 @@ mwr_hs_read:
             r1 := t0
             r0 = mem64[stack + frame.e0]
             goto .ret
-            .L20:
+            .L23:
             t0 = mem64[stack + frame.l5]
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -1935,7 +2112,7 @@ mwr_hs_finish:
             mem64[stack + frame.l7] = t0
             t0 = mem64[stack + frame.l7]
             if t0 ~= 0 then
-                goto .L21
+                goto .L24
             end
             addr_stack @t0, frame.l4
             a0 := t0
@@ -1948,7 +2125,7 @@ mwr_hs_finish:
             movi @t0, 18446744073709551607
             r0 := t0
             goto .ret
-            .L21:
+            .L24:
             t0 := r_s0
             a0 := t0
             a1 = 256
@@ -2182,7 +2359,7 @@ mwr_ticket_seal:
             t0 := r0
             r_s3 := t0
             if r_s3 ~= 0 then
-                goto .L22
+                goto .L25
             end
             t0 = 0
             mem64[stack + frame.e0] = t0
@@ -2190,7 +2367,7 @@ mwr_ticket_seal:
             r1 := t0
             r0 = mem64[stack + frame.e0]
             goto .ret
-            .L22:
+            .L25:
             t0 := r_s1
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -2236,26 +2413,26 @@ mwr_ticket_open:
             t0 = mem32[t0]
             movi @t1, 1414223693
             if t0 ~= t1 then
-                goto .L24
+                goto .L27
             end
             addr_stack @t0, frame.l6
             t0 = mem16[t0 + 4]
             if t0 ~= 1 then
-                goto .L24
+                goto .L27
             end
             addr_stack @t0, frame.l6
             t0 = mem16[t0 + 14]
             if t0 == 0 then
-                goto .L23
+                goto .L26
             end
-            .L24:
+            .L27:
             t0 = 0
             mem64[stack + frame.e0] = t0
             movi @t0, 18446744073709551615
             r1 := t0
             r0 = mem64[stack + frame.e0]
             goto .ret
-            .L23:
+            .L26:
             addr_stack @t0, frame.l6
             t0 = mem16[t0 + 12]
             r_s0 := t0
@@ -2341,7 +2518,7 @@ mwr_ticket_open:
             mem64[stack + frame.l10] = t0
             t0 = mem64[stack + frame.l10]
             if t0 ~= 0 then
-                goto .L25
+                goto .L28
             end
             t0 = 0
             mem64[stack + frame.e0] = t0
@@ -2349,7 +2526,7 @@ mwr_ticket_open:
             r1 := t0
             r0 = mem64[stack + frame.e0]
             goto .ret
-            .L25:
+            .L28:
             t0 := r_s3
             if t0 ~= 0 then
             t0 := r_s3
@@ -2372,6 +2549,22 @@ mwr_ticket_open:
     end
 
 align 4
+mwr_session_ack_tx_rekey:
+    do
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let r0 @ abi.ret0, r1 @ abi.ret1
+        let t0 @ abi.t0, t1 @ abi.t1
+        let r_s0 @ abi.s0
+        frame save abi.s0, locals(e0: u64), align 16
+            r_s0 := a0
+            t0 = 0
+            mem8[r_s0 + 194] = t0
+        .ret:
+        end
+        ret
+    end
+
+align 4
 mwr_rekey_tx:
     do
         let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
@@ -2384,6 +2577,12 @@ mwr_rekey_tx:
             t0 = mem8[r_s0 + 7]
             if t0 ~= 2 then
             movi @t0, 18446744073709551607
+            r0 := t0
+            goto .ret
+            end
+            t0 = mem8[r_s0 + 194]
+            if t0 ~= 0 then
+            movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             end
@@ -2439,6 +2638,8 @@ mwr_rekey_tx:
             t1 = 1
             t0 ~= t1
             mem8[r_s0 + 5] = t0
+            t0 = 1
+            mem8[r_s0 + 194] = t0
             t0 = 0
             mem64[r_s0 + 136] = t0
             t0 := r_s1
@@ -2462,11 +2663,11 @@ mwr_scrub_expired_prev_key:
             r_s1 := a1
             t0 = mem8[r_s0 + 193]
             if t0 == 0 then
-                goto .L26
+                goto .L29
             end
             t0 = mem64[r_s0 + 120]
             if r_s1 <=u t0 then
-                goto .L26
+                goto .L29
             end
             t0 := r_s0
             t0 += 72
@@ -2479,7 +2680,7 @@ mwr_scrub_expired_prev_key:
             invoke smem.secure_zero
             t0 = 0
             mem8[r_s0 + 193] = t0
-            .L26:
+            .L29:
         .ret:
         end
         ret
@@ -2510,7 +2711,7 @@ mwr_seal_packet:
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u64, l5: u8[40], l6: u64, l7: u64, l8: u64, l9: u64, l10: u64, l12: u64, l13: u8[24], l14: u64, l15: u8[16], l16: u8[64], l17: u64, e0: u64, e1: u64), align 16
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u64, l5: u8[40], l6: u64, l7: u64, l8: u64, l9: u64, l10: u64, l11: u64, l13: u64, l14: u8[24], l15: u64, l16: u8[16], l17: u8[64], l18: u64, e0: u64, e1: u64), align 16
             r_s1 := a0
             r_s0 := a1
             t0 = mem8[r_s1 + 7]
@@ -2521,11 +2722,24 @@ mwr_seal_packet:
             end
             t0 = mem64[r_s1 + 104]
             movi @t1, 18446744073709551614
-            if t0 >=u t1 then
+            if t0 >u t1 then
             movi @t0, 18446744073709551608
             r0 := t0
             goto .ret
             end
+            t0 = mem8[r_s0 + 56]
+            if t0 <u 16 then
+                goto .L31
+            end
+            t0 = mem8[r_s0 + 56]
+            if t0 <=u 20 then
+                goto .L30
+            end
+            .L31:
+            movi @t0, 18446744073709551615
+            r0 := t0
+            goto .ret
+            .L30:
             t0 = mem64[r_s0 + 8]
             t1 = 4096
             if t0 >u t1 then
@@ -2539,48 +2753,11 @@ mwr_seal_packet:
             r0 := t0
             goto .ret
             end
-            t0 = mem64[r_s1 + 136]
-            movi @t1, 1073741824
-            if t0 >=u t1 then
-                goto .L28
-            end
-            t0 = mem64[r_s0 + 48]
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[r_s1 + 128]
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            if t0 <u t1 then
-                goto .L27
-            end
-            t0 = mem64[r_s0 + 48]
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[r_s1 + 128]
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            t0 -= t1
-            movi @t1, 900000
-            if t0 <u t1 then
-                goto .L27
-            end
-            .L28:
-            a0 := r_s1
-            t0 = mem64[r_s0 + 48]
-            a1 := t0
-            invoke mwr_rekey_tx
-            t0 := r0
-            t0 = sext32(t0)
-            mem64[stack + frame.l2] = t0
-            t0 = mem64[stack + frame.l2]
-            if t0 ~= 0 then
-            t0 = mem64[stack + frame.l2]
-            r0 := t0
-            goto .ret
-            end
-            .L27:
             t0 = mem64[r_s0]
-            r_s4 := t0
+            mem64[stack + frame.l2] = t0
             t0 = mem64[r_s0 + 8]
             r_s2 := t0
+            r_s3 = 0
             t0 = mem8[r_s0 + 57]
             if t0 == 0 then
             if r_s2 >u 1160 then
@@ -2593,18 +2770,19 @@ mwr_seal_packet:
             if t0 == 1 then
             t0 = mem64[r_s0 + 32]
             if t0 == 0 then
-                goto .L30
+                goto .L33
             end
             t0 = mem64[r_s0 + 40]
             t1 = 5264
             if t0 >=u t1 then
-                goto .L29
+                goto .L32
             end
-            .L30:
+            .L33:
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
-            .L29:
+            .L32:
+            r_s3 = 1
             addr_stack @t0, frame.l5
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s0]
@@ -2642,35 +2820,40 @@ mwr_seal_packet:
             mem64[stack + frame.l7] = r1
             t0 = mem64[stack + frame.l7]
             if t0 == 0 then
-                goto .L32
+                goto .L35
             end
             t0 = mem64[stack + frame.l6]
             if t0 <=u 1160 then
-                goto .L31
+                goto .L34
             end
-            .L32:
+            .L35:
+            t0 = mem64[r_s0 + 32]
+            a0 := t0
+            a1 = 1168
+            invoke smem.secure_zero
             movi @t0, 18446744073709551609
             r0 := t0
             goto .ret
-            .L31:
+            .L34:
             t0 = mem64[r_s0 + 32]
-            r_s4 := t0
+            mem64[stack + frame.l2] = t0
             r_s2 = mem64[stack + frame.l6]
             else
             t0 = mem64[r_s0 + 32]
             if t0 == 0 then
-                goto .L34
+                goto .L37
             end
             t0 = mem64[r_s0 + 40]
             movi @t1, 165008
             if t0 >=u t1 then
-                goto .L33
+                goto .L36
             end
-            .L34:
+            .L37:
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
-            .L33:
+            .L36:
+            r_s3 = 1
             t0 = mem64[r_s0]
             a0 := t0
             t0 = mem64[r_s0 + 8]
@@ -2686,19 +2869,23 @@ mwr_seal_packet:
             mem64[stack + frame.l9] = r1
             t0 = mem64[stack + frame.l9]
             if t0 ~= 0 then
-                goto .L36
+                goto .L39
             end
             t0 = mem64[stack + frame.l8]
             if t0 <=u 1160 then
-                goto .L35
+                goto .L38
             end
-            .L36:
+            .L39:
+            t0 = mem64[r_s0 + 32]
+            a0 := t0
+            a1 = 1168
+            invoke smem.secure_zero
             movi @t0, 18446744073709551609
             r0 := t0
             goto .ret
-            .L35:
+            .L38:
             t0 = mem64[r_s0 + 32]
-            r_s4 := t0
+            mem64[stack + frame.l2] = t0
             r_s2 = mem64[stack + frame.l8]
             end
             end
@@ -2708,7 +2895,7 @@ mwr_seal_packet:
             mem64[stack + frame.l10] = t0
             t0 = mem64[stack + frame.l10]
             if t0 >u 1200 then
-                goto .L38
+                goto .L41
             end
             t0 = mem64[stack + frame.l10]
             mem64[stack + frame.e0] = t0
@@ -2716,15 +2903,68 @@ mwr_seal_packet:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 <=u t1 then
-                goto .L37
+                goto .L40
             end
-            .L38:
+            .L41:
+            if r_s3 ~= 0 then
+            t0 = mem64[r_s0 + 32]
+            a0 := t0
+            a1 = 1168
+            invoke smem.secure_zero
+            end
             movi @t0, 18446744073709551613
             r0 := t0
             goto .ret
-            .L37:
+            .L40:
+            t0 = mem8[r_s1 + 194]
+            if t0 == 0 then
+            t0 = mem64[r_s1 + 136]
+            movi @t1, 1073741824
+            if t0 >=u t1 then
+                goto .L43
+            end
+            t0 = mem64[r_s0 + 48]
+            mem64[stack + frame.e0] = t0
+            t0 = mem64[r_s1 + 128]
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            if t0 <u t1 then
+                goto .L42
+            end
+            t0 = mem64[r_s0 + 48]
+            mem64[stack + frame.e0] = t0
+            t0 = mem64[r_s1 + 128]
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            t0 -= t1
+            movi @t1, 900000
+            if t0 <u t1 then
+                goto .L42
+            end
+            .L43:
+            a0 := r_s1
+            t0 = mem64[r_s0 + 48]
+            a1 := t0
+            invoke mwr_rekey_tx
+            t0 := r0
+            t0 = sext32(t0)
+            mem64[stack + frame.l11] = t0
+            t0 = mem64[stack + frame.l11]
+            if t0 ~= 0 then
+            if r_s3 ~= 0 then
+            t0 = mem64[r_s0 + 32]
+            a0 := t0
+            a1 = 1168
+            invoke smem.secure_zero
+            end
+            t0 = mem64[stack + frame.l11]
+            r0 := t0
+            goto .ret
+            end
+            .L42:
+            end
             t0 = mem64[r_s1 + 104]
-            r_s3 := t0
+            r_s4 := t0
             t0 = mem8[r_s1 + 5]
             t1 = 1
             t0 &= t1
@@ -2744,79 +2984,79 @@ mwr_seal_packet:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             t0 |= t1
-            mem64[stack + frame.l12] = t0
-            addr_stack @t0, frame.l13
+            mem64[stack + frame.l13] = t0
+            addr_stack @t0, frame.l14
             mem64[stack + frame.e0] = t0
             movi @t0, 827479885
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l13
+            addr_stack @t0, frame.l14
             t0 += 4
             mem64[stack + frame.e0] = t0
             t0 = 1
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-            addr_stack @t0, frame.l13
+            addr_stack @t0, frame.l14
             t0 += 5
             mem64[stack + frame.e0] = t0
             t0 = mem8[r_s0 + 56]
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-            addr_stack @t0, frame.l13
+            addr_stack @t0, frame.l14
             t0 += 6
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l12]
+            t0 = mem64[stack + frame.l13]
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-            addr_stack @t0, frame.l13
+            addr_stack @t0, frame.l14
             t0 += 7
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
-            addr_stack @t0, frame.l13
+            addr_stack @t0, frame.l14
             t0 += 8
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s1]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            addr_stack @t0, frame.l13
+            addr_stack @t0, frame.l14
             t0 += 12
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s0 + 8]
             t0 = zext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            addr_stack @t0, frame.l13
+            addr_stack @t0, frame.l14
             t0 += 14
             mem64[stack + frame.e0] = t0
             t0 := r_s2
             t0 = zext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
-            addr_stack @t0, frame.l13
+            addr_stack @t0, frame.l14
             t0 += 16
             mem64[stack + frame.e0] = t0
-            t0 := r_s3
+            t0 := r_s4
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
             t0 = mem64[r_s0 + 16]
             a0 := t0
-            addr_stack @t0, frame.l13
+            addr_stack @t0, frame.l14
             a1 := t0
             a2 = 24
             invoke smem.copy
             t0 := r0
-            mem64[stack + frame.l14] = t0
-            addr_stack @t0, frame.l15
+            mem64[stack + frame.l15] = t0
+            addr_stack @t0, frame.l16
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             t0 += t1
             a0 := t0
-            a1 := r_s3
+            a1 := r_s4
             invoke mwr_make_nonce12
-            addr_stack @t0, frame.l16
+            addr_stack @t0, frame.l17
             mem64[stack + frame.e0] = t0
             t0 := r_s1
             t0 += 8
@@ -2826,48 +3066,48 @@ mwr_seal_packet:
             t0 += t1
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
-            addr_stack @t0, frame.l16
+            addr_stack @t0, frame.l17
             t0 += 8
             mem64[stack + frame.e0] = t0
-            addr_stack @t0, frame.l15
+            addr_stack @t0, frame.l16
             mem64[stack + frame.e1] = t0
             t0 = 0
             t1 = mem64[stack + frame.e1]
             t0 += t1
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
-            addr_stack @t0, frame.l16
+            addr_stack @t0, frame.l17
             t0 += 16
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s0 + 16]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
-            addr_stack @t0, frame.l16
+            addr_stack @t0, frame.l17
             t0 += 24
             mem64[stack + frame.e0] = t0
             t0 = 24
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
-            addr_stack @t0, frame.l16
+            addr_stack @t0, frame.l17
             t0 += 32
             mem64[stack + frame.e0] = t0
-            t0 := r_s4
+            t0 = mem64[stack + frame.l2]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
-            addr_stack @t0, frame.l16
+            addr_stack @t0, frame.l17
             t0 += 40
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s0 + 16]
             t0 += 24
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
-            addr_stack @t0, frame.l16
+            addr_stack @t0, frame.l17
             t0 += 48
             mem64[stack + frame.e0] = t0
             t0 := r_s2
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
-            addr_stack @t0, frame.l16
+            addr_stack @t0, frame.l17
             t0 += 56
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s0 + 16]
@@ -2875,20 +3115,26 @@ mwr_seal_packet:
             t0 += r_s2
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
-            addr_stack @t0, frame.l16
+            addr_stack @t0, frame.l17
             a0 := t0
             invoke aead.seal
             t0 := r0
-            mem64[stack + frame.l17] = t0
-            t0 = mem64[stack + frame.l17]
+            mem64[stack + frame.l18] = t0
+            if r_s3 ~= 0 then
+            t0 = mem64[r_s0 + 32]
+            a0 := t0
+            a1 = 1168
+            invoke smem.secure_zero
+            end
+            t0 = mem64[stack + frame.l18]
             if t0 ~= 0 then
-                goto .L39
+                goto .L44
             end
             movi @t0, 18446744073709551610
             r0 := t0
             goto .ret
-            .L39:
-            t0 := r_s3
+            .L44:
+            t0 := r_s4
             t0 += 1
             mem64[r_s1 + 104] = t0
             t0 = mem64[r_s1 + 136]
@@ -2897,7 +3143,7 @@ mwr_seal_packet:
             t0 = mem64[stack + frame.l10]
             t0:32 := t0:32
             mem32[r_s0 + 60] = t0
-            t0 := r_s3
+            t0 := r_s4
             mem64[r_s0 + 64] = t0
             t0 = 0
             r0 := t0
@@ -2913,7 +3159,7 @@ mwr_open_packet:
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u8[24], l3: u64, l4: u64, l7: u64, l8: u8[16], l9: u8[64], l10: u64, l12: u64, l13: u8[32], l14: u64, l15: u64, l16: u64, l17: u64, l18: u64, e0: u64, e1: u64), align 16
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u8[24], l3: u64, l7: u64, l8: u8[16], l9: u8[64], l10: u64, l11: u64, l12: u64, l13: u8[32], l14: u64, l15: u64, l16: u64, l17: u64, l18: u64, e0: u64, e1: u64), align 16
             r_s1 := a0
             r_s0 := a1
             t0 = mem8[r_s1 + 7]
@@ -2955,23 +3201,38 @@ mwr_open_packet:
             t0 = mem32[t0]
             movi @t1, 827479885
             if t0 ~= t1 then
-                goto .L41
+                goto .L46
             end
             addr_stack @t0, frame.l2
             t0 = mem8[t0 + 4]
             if t0 ~= 1 then
-                goto .L41
+                goto .L46
             end
             addr_stack @t0, frame.l2
             t0 = mem8[t0 + 7]
             if t0 == 0 then
-                goto .L40
+                goto .L45
             end
-            .L41:
+            .L46:
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
-            .L40:
+            .L45:
+            addr_stack @t0, frame.l2
+            t0 = mem8[t0 + 5]
+            if t0 <u 16 then
+                goto .L48
+            end
+            addr_stack @t0, frame.l2
+            t0 = mem8[t0 + 5]
+            if t0 <=u 20 then
+                goto .L47
+            end
+            .L48:
+            movi @t0, 18446744073709551615
+            r0 := t0
+            goto .ret
+            .L47:
             addr_stack @t0, frame.l2
             t0 = mem8[t0 + 6]
             mem64[stack + frame.e0] = t0
@@ -2991,9 +3252,8 @@ mwr_open_packet:
             t1 = 6
             t0 &= t1
             t0 >>= 1
-            mem64[stack + frame.l4] = t0
-            t0 = mem64[stack + frame.l4]
-            if t0 >u 2 then
+            r_s3 := t0
+            if r_s3 >u 2 then
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
@@ -3011,24 +3271,24 @@ mwr_open_packet:
             end
             addr_stack @t0, frame.l2
             t0 = mem16[t0 + 14]
-            r_s3 := t0
+            r_s4 := t0
             addr_stack @t0, frame.l2
             t0 = mem16[t0 + 12]
             r_s2 := t0
-            if r_s3 >u 1160 then
-                goto .L43
+            if r_s4 >u 1160 then
+                goto .L50
             end
             t0 = 4096
             if r_s2 <=u t0 then
-                goto .L42
+                goto .L49
             end
-            .L43:
+            .L50:
             movi @t0, 18446744073709551613
             r0 := t0
             goto .ret
-            .L42:
+            .L49:
             t0 = 24
-            t0 += r_s3
+            t0 += r_s4
             t0 += 16
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s0 + 8]
@@ -3044,6 +3304,50 @@ mwr_open_packet:
             movi @t0, 18446744073709551613
             r0 := t0
             goto .ret
+            end
+            t0 = mem64[r_s0 + 16]
+            mem64[stack + frame.l7] = t0
+            if r_s3 == 0 then
+            if r_s2 ~= r_s4 then
+            movi @t0, 18446744073709551615
+            r0 := t0
+            goto .ret
+            end
+            else
+            if r_s3 == 1 then
+            t0 = mem64[r_s0 + 32]
+            if t0 == 0 then
+                goto .L52
+            end
+            t0 = mem64[r_s0 + 40]
+            if t0 >=u 1168 then
+                goto .L51
+            end
+            .L52:
+            movi @t0, 18446744073709551615
+            r0 := t0
+            goto .ret
+            .L51:
+            t0 = mem64[r_s0 + 32]
+            mem64[stack + frame.l7] = t0
+            else
+            t0 = mem64[r_s0 + 32]
+            if t0 == 0 then
+                goto .L54
+            end
+            t0 = mem64[r_s0 + 40]
+            movi @t1, 148624
+            if t0 >=u t1 then
+                goto .L53
+            end
+            .L54:
+            movi @t0, 18446744073709551615
+            r0 := t0
+            goto .ret
+            .L53:
+            t0 = mem64[r_s0 + 32]
+            mem64[stack + frame.l7] = t0
+            end
             end
             t0 := r_s1
             t0 += 152
@@ -3062,38 +3366,12 @@ mwr_open_packet:
             invoke mwr_replay_check
             t0 := r0
             if t0 ~= 0 then
-                goto .L44
+                goto .L55
             end
             movi @t0, 18446744073709551611
             r0 := t0
             goto .ret
-            .L44:
-            t0 = mem64[r_s0 + 16]
-            mem64[stack + frame.l7] = t0
-            t0 = mem64[stack + frame.l4]
-            if t0 ~= 0 then
-            t0 = mem64[r_s0 + 32]
-            if t0 == 0 then
-                goto .L46
-            end
-            t0 = mem64[r_s0 + 40]
-            if t0 >=u 1168 then
-                goto .L45
-            end
-            .L46:
-            movi @t0, 18446744073709551615
-            r0 := t0
-            goto .ret
-            .L45:
-            t0 = mem64[r_s0 + 32]
-            mem64[stack + frame.l7] = t0
-            else
-            if r_s2 ~= r_s3 then
-            movi @t0, 18446744073709551615
-            r0 := t0
-            goto .ret
-            end
-            end
+            .L55:
             addr_stack @t0, frame.l8
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -3142,7 +3420,7 @@ mwr_open_packet:
             addr_stack @t0, frame.l9
             t0 += 48
             mem64[stack + frame.e0] = t0
-            t0 := r_s3
+            t0 := r_s4
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
             addr_stack @t0, frame.l9
@@ -3150,7 +3428,7 @@ mwr_open_packet:
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s0]
             t0 += 24
-            t0 += r_s3
+            t0 += r_s4
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
             addr_stack @t0, frame.l2
@@ -3158,7 +3436,8 @@ mwr_open_packet:
             t1 = 1
             t0 &= t1
             mem64[stack + frame.l10] = t0
-            r_s4 = 0
+            t0 = 0
+            mem64[stack + frame.l11] = t0
             t0 = mem64[stack + frame.l10]
             mem64[stack + frame.e0] = t0
             t0 = mem8[r_s1 + 6]
@@ -3179,11 +3458,11 @@ mwr_open_packet:
             a0 := t0
             invoke aead.open
             t0 := r0
-            r_s4 := t0
+            mem64[stack + frame.l11] = t0
             else
             t0 = mem8[r_s1 + 193]
             if t0 == 0 then
-                goto .L47
+                goto .L56
             end
             addr_stack @t0, frame.l2
             t0 = mem64[t0 + 16]
@@ -3192,7 +3471,7 @@ mwr_open_packet:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
-                goto .L47
+                goto .L56
             end
             t0 = mem64[r_s0 + 48]
             mem64[stack + frame.e0] = t0
@@ -3200,7 +3479,7 @@ mwr_open_packet:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >u t1 then
-                goto .L47
+                goto .L56
             end
             addr_stack @t0, frame.l9
             mem64[stack + frame.e0] = t0
@@ -3216,11 +3495,26 @@ mwr_open_packet:
             a0 := t0
             invoke aead.open
             t0 := r0
-            r_s4 := t0
-            .L47:
-            if r_s4 ~= 0 then
-                goto .L48
+            mem64[stack + frame.l11] = t0
+            .L56:
+            t0 = mem64[stack + frame.l11]
+            if t0 ~= 0 then
+                goto .L57
             end
+            t0 = mem8[r_s1 + 192]
+            if t0 == 0 then
+                goto .L58
+            end
+            addr_stack @t0, frame.l2
+            t0 = mem64[t0 + 16]
+            mem64[stack + frame.e0] = t0
+            t0 = mem64[r_s1 + 112]
+            t1 := t0
+            t0 = mem64[stack + frame.e0]
+            if t0 <=u t1 then
+                goto .L57
+            end
+            .L58:
             t0 = mem8[r_s1 + 4]
             t1 = 0
             if t0 == t1 then
@@ -3257,8 +3551,9 @@ mwr_open_packet:
             a0 := t0
             invoke aead.open
             t0 := r0
-            r_s4 := t0
-            if r_s4 ~= 0 then
+            mem64[stack + frame.l11] = t0
+            t0 = mem64[stack + frame.l11]
+            if t0 ~= 0 then
             t0 := r_s1
             t0 += 72
             mem64[stack + frame.e0] = t0
@@ -3314,15 +3609,22 @@ mwr_open_packet:
             a0 := t0
             a1 = 32
             invoke smem.secure_zero
-            .L48:
+            .L57:
             end
-            if r_s4 ~= 0 then
-                goto .L49
+            t0 = mem64[stack + frame.l11]
+            if t0 ~= 0 then
+                goto .L59
+            end
+            if r_s3 ~= 0 then
+            t0 = mem64[r_s0 + 32]
+            a0 := t0
+            a1 = 1168
+            invoke smem.secure_zero
             end
             movi @t0, 18446744073709551610
             r0 := t0
             goto .ret
-            .L49:
+            .L59:
             t0 := r_s1
             t0 += 152
             a0 := t0
@@ -3342,43 +3644,48 @@ mwr_open_packet:
             mem8[r_s1 + 192] = t0
             t0 = mem64[r_s0 + 48]
             mem64[r_s1 + 144] = t0
-            t0 = mem64[stack + frame.l4]
-            if t0 == 1 then
+            addr_stack @t0, frame.l2
+            t0 = mem8[t0 + 5]
+            if t0 == 18 then
+            t0 = 0
+            mem8[r_s1 + 194] = t0
+            end
+            if r_s3 == 1 then
             t0 = mem64[stack + frame.l7]
             a0 := t0
-            a1 := r_s3
+            a1 := r_s4
             t0 = mem64[r_s0 + 16]
             a2 := t0
             a3 := r_s2
             invoke lz4.decompress
             mem64[stack + frame.l15] = r0
             mem64[stack + frame.l16] = r1
+            t0 = mem64[r_s0 + 32]
+            a0 := t0
+            a1 = 1168
+            invoke smem.secure_zero
             t0 = mem64[stack + frame.l16]
             if t0 == 0 then
-                goto .L51
+                goto .L61
             end
             t0 = mem64[stack + frame.l15]
             if t0 == r_s2 then
-                goto .L50
+                goto .L60
             end
-            .L51:
+            .L61:
+            t0 = mem64[r_s0 + 16]
+            a0 := t0
+            a1 := r_s2
+            invoke smem.secure_zero
             movi @t0, 18446744073709551609
             r0 := t0
             goto .ret
-            .L50:
+            .L60:
             else
-            t0 = mem64[stack + frame.l4]
-            if t0 == 2 then
-            t0 = mem64[r_s0 + 40]
-            movi @t1, 148624
-            if t0 <u t1 then
-            movi @t0, 18446744073709551615
-            r0 := t0
-            goto .ret
-            end
+            if r_s3 == 2 then
             t0 = mem64[stack + frame.l7]
             a0 := t0
-            a1 := r_s3
+            a1 := r_s4
             t0 = mem64[r_s0 + 16]
             a2 := t0
             a3 := r_s2
@@ -3388,25 +3695,33 @@ mwr_open_packet:
             invoke zstd.decompress
             mem64[stack + frame.l17] = r0
             mem64[stack + frame.l18] = r1
+            t0 = mem64[r_s0 + 32]
+            a0 := t0
+            a1 = 1168
+            invoke smem.secure_zero
             t0 = mem64[stack + frame.l18]
             if t0 ~= 0 then
-                goto .L53
+                goto .L63
             end
             t0 = mem64[stack + frame.l17]
             if t0 == r_s2 then
-                goto .L52
+                goto .L62
             end
-            .L53:
+            .L63:
+            t0 = mem64[r_s0 + 16]
+            a0 := t0
+            a1 := r_s2
+            invoke smem.secure_zero
             movi @t0, 18446744073709551609
             r0 := t0
             goto .ret
-            .L52:
+            .L62:
             end
             end
             addr_stack @t0, frame.l2
             t0 = mem8[t0 + 5]
             mem8[r_s0 + 56] = t0
-            t0 = mem64[stack + frame.l4]
+            t0 := r_s3
             mem8[r_s0 + 57] = t0
             addr_stack @t0, frame.l2
             t0 = mem8[t0 + 6]
@@ -3437,5 +3752,5 @@ end
 // @hydro-input kind=asm path=std/crypto/sha256.asm ver=1.0.0 blake3=300c13ecda10dee23a25e3f315a20b2449589c555d534e8cb556a7e675cfa93b
 // @hydro-input kind=asm path=std/crypto/x25519.asm ver=1.0.0 blake3=05732cdcd027479dc99c06d96979e84d71859774618574a55643a4c78f04db72
 // @hydro-input kind=asm path=std/mem.asm ver=1.0.0 blake3=fd1f6813a4ebc53f61a3d3b344443c6f9a4699fafd712cd1757ffbb641b735e3
-// @hydro-input kind=hydro path=transport.hydro ver=1.0.0 blake3=51d56f8320458997b80cdbd126e494f0747bb7da7621d6fda404f36b2aa83fc6
+// @hydro-input kind=hydro path=transport.hydro ver=1.0.0 blake3=e2a276a83a63f2b92a1166b2d42d5dd5e9af20a80549b0cc989c9c7b4e70d326
 // @hydro-provenance-end

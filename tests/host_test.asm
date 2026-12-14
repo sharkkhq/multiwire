@@ -221,6 +221,14 @@ host_main:
             movi @a1, tn_8_e - tn_8
             invoke report_result
 
+            // 9. Adversarial Security Regression Suite
+            addr @a0, test_arena
+            invoke tc.test_9_adversarial_regressions
+            a2 := r0
+            addr @a0, tn_9
+            movi @a1, tn_9_e - tn_9
+            invoke report_result
+
             // Summary & exit code
             addr @t0, n_fail
             t1 = mem64[t0]
@@ -251,7 +259,7 @@ s_pass:      byte "[PASS] "
 s_fail:      byte "[FAIL] "
 s_rc:        byte " rc="
 s_nl:        byte "\n"
-s_all_ok:    byte "=== ALL 8 MULTIWIRE TESTS PASSED ===\n"
+s_all_ok:    byte "=== ALL 9 MULTIWIRE TESTS PASSED ===\n"
 s_all_ok_e:
 s_some_fail: byte "=== SOME MULTIWIRE TESTS FAILED ===\n"
 s_some_fail_e:
@@ -272,6 +280,8 @@ tn_7: byte "7. Westwood+ congestion pacer ACK / RTT / BWE / loss step test"
 tn_7_e:
 tn_8: byte "8. BitWriter / BitReader fuzz-edge round-trip (1, 7, 13, 32, 64 bits + varints + bounds)"
 tn_8_e:
+tn_9: byte "9. Adversarial security regressions (frag bounds, frag#0 drop, rekey guard, ZSTD scratch, pacer, SACK)"
+tn_9_e:
 
 text_end:
 if_abi darwin_a64
