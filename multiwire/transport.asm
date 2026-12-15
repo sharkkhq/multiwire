@@ -260,111 +260,237 @@ assert MwrSession.has_rx_prev == 193
 assert MwrSession.tx_rekey_pending == 194
 assert MwrSession._pad == 195
 
+if_abi win64_x64
+    contract mwr_fill_prologue
+        inputs    abi.arg0
+        outputs   none
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract mwr_fill_prologue
     inputs    abi.arg0
     outputs   none
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
 end
+end
+if_abi win64_x64
+    contract mwr_fill_rekey_ctx
+        inputs    abi.arg0, abi.arg1
+        outputs   none
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract mwr_fill_rekey_ctx
     inputs    abi.arg0, abi.arg1
     outputs   none
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
 end
+end
+if_abi win64_x64
+    contract mwr_make_nonce12
+        inputs    abi.arg0, abi.arg1
+        outputs   none
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract mwr_make_nonce12
     inputs    abi.arg0, abi.arg1
     outputs   none
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
 end
+end
 contract mwr_derive_rekey
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   none
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
+    clobbers  abi.volatile_gp, flags
     stack_net 0
 end
+if_abi win64_x64
+    contract mwr_cookie_mac
+        inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+        outputs   none
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract mwr_cookie_mac
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
     outputs   none
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
+    clobbers  abi.volatile_gp, flags
     stack_net 0
 end
+end
 // hydro: function mwr_replay_init(win: *MwrReplayWindow)
+if_abi win64_x64
+    contract mwr_replay_init
+        inputs    abi.arg0
+        outputs   none
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract mwr_replay_init
     inputs    abi.arg0
     outputs   none
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
 end
+end
 // hydro: function mwr_replay_check(win: *const MwrReplayWindow, has_rx: bool, nonce: u64): bool
+if_abi win64_x64
+    contract mwr_replay_check
+        inputs    abi.arg0, abi.arg1, abi.arg2
+        outputs   abi.ret0
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract mwr_replay_check
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   abi.ret0
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
 end
+end
 // hydro: function mwr_replay_commit(win: *MwrReplayWindow, has_rx: bool, nonce: u64)
+if_abi win64_x64
+    contract mwr_replay_commit
+        inputs    abi.arg0, abi.arg1, abi.arg2
+        outputs   none
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract mwr_replay_commit
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   none
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
 end
+end
+if_abi win64_x64
+    contract mwr_init_min_noise_len
+        inputs    abi.arg0
+        outputs   abi.ret0
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract mwr_init_min_noise_len
     inputs    abi.arg0
     outputs   abi.ret0
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
 end
+end
 // hydro: function mwr_cookie_mint(cfg: *const MwrCookieCfg, peer: *const MwrPeerAddr, init_pkt: *const u8, init_len: usize, out_pkt64: *u8): i32
+if_abi win64_x64
+    contract mwr_cookie_mint
+        inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+        outputs   abi.ret0
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract mwr_cookie_mint
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
     outputs   abi.ret0
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
+    clobbers  abi.volatile_gp, flags
     stack_net 0
+end
 end
 // hydro: function mwr_cookie_verify_init(cfg: *const MwrCookieCfg, peer: *const MwrPeerAddr, init_pkt: *const u8, init_len: usize): i32
 contract mwr_cookie_verify_init
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
     outputs   abi.ret0
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
+    clobbers  abi.volatile_gp, flags
     stack_net 0
 end
 // hydro: function mwr_build_init_pkt(pkt_type: u8, cookie: *const MwrRetryCookie, noise_msg: *const u8, noise_len: usize, out_buf: *u8, out_cap: usize): (usize, i32)
+if_abi win64_x64
+    contract mwr_build_init_pkt
+        inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+        outputs   abi.ret0, abi.ret1
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract mwr_build_init_pkt
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5
     outputs   abi.ret0, abi.ret1
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
+    clobbers  abi.volatile_gp, flags
     stack_net 0
 end
+end
 // hydro: function mwr_hs_init(ns: *noise.NoiseState, pattern: u32, is_initiator: u32, s_priv: *const u8, e_priv: *const u8, rs_pub: *const u8): i32
+if_abi win64_x64
+    contract mwr_hs_init
+        inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+        outputs   abi.ret0
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract mwr_hs_init
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5
     outputs   abi.ret0
     clobbers  abi.volatile_gp, flags
     stack_net 0
 end
+end
 // hydro: function mwr_hs_write(ns: *noise.NoiseState, payload: *const u8, payload_len: usize, out: *u8, out_cap: usize): (usize, i32)
+if_abi win64_x64
+    contract mwr_hs_write
+        inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+        outputs   abi.ret0, abi.ret1
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract mwr_hs_write
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
     outputs   abi.ret0, abi.ret1
     clobbers  abi.volatile_gp, flags
     stack_net 0
 end
+end
 // hydro: function mwr_hs_read(ns: *noise.NoiseState, msg: *const u8, msg_len: usize, out: *u8, out_cap: usize): (usize, i32)
+if_abi win64_x64
+    contract mwr_hs_read
+        inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+        outputs   abi.ret0, abi.ret1
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract mwr_hs_read
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
     outputs   abi.ret0, abi.ret1
     clobbers  abi.volatile_gp, flags
     stack_net 0
 end
+end
 // hydro: function mwr_hs_remote_static(ns: *const noise.NoiseState, out32: *u8): bool
+if_abi win64_x64
+    contract mwr_hs_remote_static
+        inputs    abi.arg0, abi.arg1
+        outputs   abi.ret0
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract mwr_hs_remote_static
     inputs    abi.arg0, abi.arg1
     outputs   abi.ret0
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
+end
 end
 // hydro: function mwr_hs_finish(ns: *noise.NoiseState, sess: *MwrSession, session_id: u32, now_ms: u64): i32
 contract mwr_hs_finish
@@ -377,42 +503,60 @@ end
 contract mwr_ticket_seal
     inputs    abi.arg0
     outputs   abi.ret0, abi.ret1
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
+    clobbers  abi.volatile_gp, flags
     stack_net 0
 end
 // hydro: function mwr_ticket_open(key32: *const u8, sealed: *const u8, sealed_len: usize, out_plain: *u8, out_cap: usize, out_hdr: *MwrTicketHdr): (usize, i32)
+if_abi win64_x64
+    contract mwr_ticket_open
+        inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+        outputs   abi.ret0, abi.ret1
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract mwr_ticket_open
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5
     outputs   abi.ret0, abi.ret1
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
+    clobbers  abi.volatile_gp, flags
     stack_net 0
 end
+end
 // hydro: function mwr_session_ack_tx_rekey(sess: *MwrSession)
+if_abi win64_x64
+    contract mwr_session_ack_tx_rekey
+        inputs    abi.arg0
+        outputs   none
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract mwr_session_ack_tx_rekey
     inputs    abi.arg0
     outputs   none
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
 end
+end
 // hydro: function mwr_rekey_tx(sess: *MwrSession, now_ms: u64): i32
 contract mwr_rekey_tx
     inputs    abi.arg0, abi.arg1
     outputs   abi.ret0
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
+    clobbers  abi.volatile_gp, flags
     stack_net 0
 end
 // hydro: function mwr_scrub_expired_prev_key(sess: *MwrSession, now_ms: u64)
 contract mwr_scrub_expired_prev_key
     inputs    abi.arg0, abi.arg1
     outputs   none
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
+    clobbers  abi.volatile_gp, flags
     stack_net 0
 end
 // hydro: function mwr_session_destroy(sess: *MwrSession)
 contract mwr_session_destroy
     inputs    abi.arg0
     outputs   none
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
+    clobbers  abi.volatile_gp, flags
     stack_net 0
 end
 // hydro: function mwr_seal_packet(sess: *MwrSession, io: *MwrPacketIo): i32
@@ -430,39 +574,54 @@ contract mwr_open_packet
     stack_net 0
 end
 region text
+// @hydro-local mwr_fill_prologue out13 *u8 transport.hydro 270 1 0 0 8 7
+// @loc transport.hydro:270
 align 4
 mwr_fill_prologue:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0
         frame save abi.s0, align 16
             r_s0 := a0
+        // @loc transport.hydro:272
             t0 = 77
             mem8[r_s0] = t0
+        // @loc transport.hydro:273
             t0 = 87
             mem8[r_s0 + 1] = t0
+        // @loc transport.hydro:274
             t0 = 82
             mem8[r_s0 + 2] = t0
+        // @loc transport.hydro:275
             t0 = 49
             mem8[r_s0 + 3] = t0
+        // @loc transport.hydro:276
             t0 = 45
             mem8[r_s0 + 4] = t0
+        // @loc transport.hydro:277
             t0 = 78
             mem8[r_s0 + 5] = t0
+        // @loc transport.hydro:278
             t0 = 79
             mem8[r_s0 + 6] = t0
+        // @loc transport.hydro:279
             t0 = 73
             mem8[r_s0 + 7] = t0
+        // @loc transport.hydro:280
             t0 = 83
             mem8[r_s0 + 8] = t0
+        // @loc transport.hydro:281
             t0 = 69
             mem8[r_s0 + 9] = t0
+        // @loc transport.hydro:282
             t0 = 45
             mem8[r_s0 + 10] = t0
+        // @loc transport.hydro:283
             t0 = 118
             mem8[r_s0 + 11] = t0
+        // @loc transport.hydro:284
             t0 = 49
             mem8[r_s0 + 12] = t0
         .ret:
@@ -470,57 +629,81 @@ mwr_fill_prologue:
         ret
     end
 
+// @hydro-local mwr_fill_rekey_ctx out17 *u8 transport.hydro 287 1 0 0 8 7
+// @hydro-local mwr_fill_rekey_ctx is_c2s bool transport.hydro 287 1 1 0 1 7
+// @loc transport.hydro:287
 align 4
 mwr_fill_rekey_ctx:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1
         frame save abi.s0, abi.s1, align 16
             r_s0 := a0
             r_s1 := a1
+        // @loc transport.hydro:289
             t0 = 77
             mem8[r_s0] = t0
+        // @loc transport.hydro:290
             t0 = 87
             mem8[r_s0 + 1] = t0
+        // @loc transport.hydro:291
             t0 = 82
             mem8[r_s0 + 2] = t0
+        // @loc transport.hydro:292
             t0 = 49
             mem8[r_s0 + 3] = t0
+        // @loc transport.hydro:293
             t0 = 45
             mem8[r_s0 + 4] = t0
+        // @loc transport.hydro:294
             t0 = 82
             mem8[r_s0 + 5] = t0
+        // @loc transport.hydro:295
             t0 = 69
             mem8[r_s0 + 6] = t0
+        // @loc transport.hydro:296
             t0 = 75
             mem8[r_s0 + 7] = t0
+        // @loc transport.hydro:297
             t0 = 69
             mem8[r_s0 + 8] = t0
+        // @loc transport.hydro:298
             t0 = 89
             mem8[r_s0 + 9] = t0
+        // @loc transport.hydro:299
             t0 = 45
             mem8[r_s0 + 10] = t0
+        // @loc transport.hydro:300
             if r_s1 ~= 0 then
+        // @loc transport.hydro:301
             t0 = 67
             mem8[r_s0 + 11] = t0
+        // @loc transport.hydro:302
             t0 = 50
             mem8[r_s0 + 12] = t0
+        // @loc transport.hydro:303
             t0 = 83
             mem8[r_s0 + 13] = t0
             else
+        // @loc transport.hydro:305
             t0 = 83
             mem8[r_s0 + 11] = t0
+        // @loc transport.hydro:306
             t0 = 50
             mem8[r_s0 + 12] = t0
+        // @loc transport.hydro:307
             t0 = 67
             mem8[r_s0 + 13] = t0
             end
+        // @loc transport.hydro:309
             t0 = 45
             mem8[r_s0 + 14] = t0
+        // @loc transport.hydro:310
             t0 = 118
             mem8[r_s0 + 15] = t0
+        // @loc transport.hydro:311
             t0 = 49
             mem8[r_s0 + 16] = t0
         .ret:
@@ -528,30 +711,43 @@ mwr_fill_rekey_ctx:
         ret
     end
 
+// @hydro-local mwr_make_nonce12 out12 *u8 transport.hydro 314 1 2 0 8 7
+// @hydro-local mwr_make_nonce12 pkt_nonce u64 transport.hydro 314 1 3 0 8 7
+// @hydro-local mwr_make_nonce12 n u64 transport.hydro 319 1 1 0 8 6
+// @hydro-local mwr_make_nonce12 i usize transport.hydro 320 1 0 0 8 6
+// @loc transport.hydro:314
 align 4
 mwr_make_nonce12:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
         frame save abi.s0, abi.s1, abi.s2, abi.s3, locals(e0: u64), align 16
             r_s2 := a0
             r_s3 := a1
+        // @loc transport.hydro:315
             t0 = 0
             mem8[r_s2] = t0
+        // @loc transport.hydro:316
             t0 = 0
             mem8[r_s2 + 1] = t0
+        // @loc transport.hydro:317
             t0 = 0
             mem8[r_s2 + 2] = t0
+        // @loc transport.hydro:318
             t0 = 0
             mem8[r_s2 + 3] = t0
+        // @loc transport.hydro:319
             r_s1 := r_s3
+        // @loc transport.hydro:320
             r_s0 = 0
+        // @loc transport.hydro:321
             .L0:
             if r_s0 >=u 8 then
                 goto .L1
             end
+        // @loc transport.hydro:322
             t0 := r_s2
             mem64[stack + frame.e0] = t0
             t0 = 4
@@ -565,9 +761,11 @@ mwr_make_nonce12:
             t0 = zext8(t0)
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
+        // @loc transport.hydro:323
             t0 := r_s1
             t0 >>= 8
             r_s1 := t0
+        // @loc transport.hydro:324
             t0 := r_s0
             t0 += 1
             r_s0 := t0
@@ -578,10 +776,16 @@ mwr_make_nonce12:
         ret
     end
 
+// @hydro-local mwr_derive_rekey key_in32 const*u8 transport.hydro 328 1 0 0 8 7
+// @hydro-local mwr_derive_rekey is_c2s bool transport.hydro 328 1 1 0 1 7
+// @hydro-local mwr_derive_rekey key_out32 *u8 transport.hydro 328 1 2 0 8 7
+// @hydro-local mwr_derive_rekey ctx_str [17]u8 transport.hydro 329 0 0 0 17 2
+// @hydro-local mwr_derive_rekey b3 blake3.Blake3Ctx transport.hydro 331 0 0 24 1872 2
+// @loc transport.hydro:328
 align 4
 mwr_derive_rekey:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
@@ -589,6 +793,8 @@ mwr_derive_rekey:
             r_s0 := a0
             r_s1 := a1
             r_s2 := a2
+        // @loc transport.hydro:329
+        // @loc transport.hydro:330
             addr_stack @t0, frame.l3
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -597,6 +803,8 @@ mwr_derive_rekey:
             a0 := t0
             a1 := r_s1
             invoke mwr_fill_rekey_ctx
+        // @loc transport.hydro:331
+        // @loc transport.hydro:332
             addr_stack @t0, frame.l4
             a0 := t0
             addr_stack @t0, frame.l3
@@ -607,16 +815,19 @@ mwr_derive_rekey:
             a1 := t0
             a2 = 17
             invoke blake3.init_derive_key
+        // @loc transport.hydro:333
             addr_stack @t0, frame.l4
             a0 := t0
             a1 := r_s0
             a2 = 32
             invoke blake3.update
+        // @loc transport.hydro:334
             addr_stack @t0, frame.l4
             a0 := t0
             a1 := r_s2
             a2 = 32
             invoke blake3.finish
+        // @loc transport.hydro:335
             addr_stack @t0, frame.l4
             a0 := t0
             a1 = 1872
@@ -626,19 +837,39 @@ mwr_derive_rekey:
         ret
     end
 
+// @hydro-local mwr_cookie_mac key32 const*u8 transport.hydro 338 1 3 0 8 7
+// @hydro-local mwr_cookie_mac peer const*MwrPeerAddr transport.hydro 338 1 2 0 8 7
+// @hydro-local mwr_cookie_mac bucket_30s u64 transport.hydro 338 1 4 0 8 7
+// @hydro-local mwr_cookie_mac cli_epub32 const*u8 transport.hydro 338 0 0 0 8 3
+// @hydro-local mwr_cookie_mac out_mac32 *u8 transport.hydro 338 0 0 8 8 3
+// @hydro-local mwr_cookie_mac msg [58]u8 transport.hydro 339 0 0 16 58 2
+// @hydro-local mwr_cookie_mac _p *u8 transport.hydro 340 0 0 80 8 2
+// @hydro-local mwr_cookie_mac b u64 transport.hydro 343 1 1 0 8 6
+// @hydro-local mwr_cookie_mac i usize transport.hydro 344 1 0 0 8 6
+// @hydro-local mwr_cookie_mac b3 blake3.Blake3Ctx transport.hydro 352 0 0 88 1872 2
+// @loc transport.hydro:338
 align 4
 mwr_cookie_mac:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+        if_abi win64_x64
+            mov @t0, [rsp + 40]
+        elseif_arch x86_64
+            mov @t0, r8
+        elseif_arch aarch64
+            mov @t0, x4
+        end
         frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l3: u64, l4: u64, l5: u8[64], l6: u64, l9: u8[1872], e0: u64), align 16
+            mem64[stack + frame.l4] = t0
             r_s3 := a0
             r_s2 := a1
             r_s4 := a2
             mem64[stack + frame.l3] = a3
-            mem64[stack + frame.l4] = a4
+        // @loc transport.hydro:339
+        // @loc transport.hydro:340
             addr_stack @t0, frame.l5
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -655,6 +886,7 @@ mwr_cookie_mac:
             invoke smem.copy
             t0 := r0
             mem64[stack + frame.l6] = t0
+        // @loc transport.hydro:341
             addr_stack @t0, frame.l5
             mem64[stack + frame.e0] = t0
             t0 = 16
@@ -667,6 +899,7 @@ mwr_cookie_mac:
             t0 = zext8(t0)
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
+        // @loc transport.hydro:342
             addr_stack @t0, frame.l5
             mem64[stack + frame.e0] = t0
             t0 = 17
@@ -680,12 +913,16 @@ mwr_cookie_mac:
             t0 = zext8(t0)
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
+        // @loc transport.hydro:343
             r_s1 := r_s4
+        // @loc transport.hydro:344
             r_s0 = 0
+        // @loc transport.hydro:345
             .L2:
             if r_s0 >=u 8 then
                 goto .L3
             end
+        // @loc transport.hydro:346
             addr_stack @t0, frame.l5
             mem64[stack + frame.e0] = t0
             t0 = 18
@@ -699,14 +936,17 @@ mwr_cookie_mac:
             t0 = zext8(t0)
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
+        // @loc transport.hydro:347
             t0 := r_s1
             t0 >>= 8
             r_s1 := t0
+        // @loc transport.hydro:348
             t0 := r_s0
             t0 += 1
             r_s0 := t0
             goto .L2
             .L3:
+        // @loc transport.hydro:350
             addr_stack @t0, frame.l5
             mem64[stack + frame.e0] = t0
             t0 = 26
@@ -718,10 +958,13 @@ mwr_cookie_mac:
             invoke smem.copy
             t0 := r0
             mem64[stack + frame.l6] = t0
+        // @loc transport.hydro:352
+        // @loc transport.hydro:353
             addr_stack @t0, frame.l9
             a0 := t0
             a1 := r_s3
             invoke blake3.init_keyed
+        // @loc transport.hydro:354
             addr_stack @t0, frame.l9
             a0 := t0
             addr_stack @t0, frame.l5
@@ -732,11 +975,13 @@ mwr_cookie_mac:
             a1 := t0
             a2 = 58
             invoke blake3.update
+        // @loc transport.hydro:355
             addr_stack @t0, frame.l9
             a0 := t0
             a1 = mem64[stack + frame.l4]
             a2 = 32
             invoke blake3.finish
+        // @loc transport.hydro:356
             addr_stack @t0, frame.l9
             a0 := t0
             a1 = 1872
@@ -746,17 +991,21 @@ mwr_cookie_mac:
         ret
     end
 
+// @hydro-local mwr_replay_init win *MwrReplayWindow transport.hydro 361 1 0 0 8 7
+// @loc transport.hydro:361
 align 4
 mwr_replay_init:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0
         frame save abi.s0, locals(e0: u64), align 16
             r_s0 := a0
+        // @loc transport.hydro:362
             t0 = 0
             mem64[r_s0] = t0
+        // @loc transport.hydro:363
             t0 := r_s0
             t0 += 8
             mem64[stack + frame.e0] = t0
@@ -768,6 +1017,7 @@ mwr_replay_init:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc transport.hydro:364
             t0 := r_s0
             t0 += 8
             mem64[stack + frame.e0] = t0
@@ -779,6 +1029,7 @@ mwr_replay_init:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc transport.hydro:365
             t0 := r_s0
             t0 += 8
             mem64[stack + frame.e0] = t0
@@ -790,6 +1041,7 @@ mwr_replay_init:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc transport.hydro:366
             t0 := r_s0
             t0 += 8
             mem64[stack + frame.e0] = t0
@@ -806,10 +1058,17 @@ mwr_replay_init:
         ret
     end
 
+// @hydro-local mwr_replay_check win const*MwrReplayWindow transport.hydro 369 1 0 0 8 7
+// @hydro-local mwr_replay_check has_rx bool transport.hydro 369 1 3 0 1 7
+// @hydro-local mwr_replay_check nonce u64 transport.hydro 369 1 2 0 8 7
+// @hydro-local mwr_replay_check delta u64 transport.hydro 376 1 1 0 8 6
+// @hydro-local mwr_replay_check word usize transport.hydro 380 1 4 0 8 6
+// @hydro-local mwr_replay_check bit u64 transport.hydro 381 0 0 0 8 2
+// @loc transport.hydro:369
 align 4
 mwr_replay_check:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
@@ -817,34 +1076,44 @@ mwr_replay_check:
             r_s0 := a0
             r_s3 := a1
             r_s2 := a2
+        // @loc transport.hydro:370
             if r_s3 ~= 0 then
                 goto .L4
             end
+        // @loc transport.hydro:371
             t0 = 1
             r0 := t0
             goto .ret
             .L4:
+        // @loc transport.hydro:373
             t0 = mem64[r_s0]
             if r_s2 >u t0 then
+        // @loc transport.hydro:374
             t0 = 1
             r0 := t0
             goto .ret
             end
+        // @loc transport.hydro:376
             t0 = mem64[r_s0]
             t0 -= r_s2
             r_s1 := t0
+        // @loc transport.hydro:377
             if r_s1 >=u 256 then
+        // @loc transport.hydro:378
             t0 = 0
             r0 := t0
             goto .ret
             end
+        // @loc transport.hydro:380
             t0 := r_s1
             t0 >>= 6
             r_s4 := t0
+        // @loc transport.hydro:381
             t0 := r_s1
             t1 = 63
             t0 &= t1
             mem64[stack + frame.l5] = t0
+        // @loc transport.hydro:382
             t0 := r_s0
             t0 += 8
             mem64[stack + frame.e0] = t0
@@ -895,10 +1164,25 @@ mwr_replay_check:
         ret
     end
 
+// @hydro-local mwr_replay_commit win *MwrReplayWindow transport.hydro 385 1 0 0 8 7
+// @hydro-local mwr_replay_commit has_rx bool transport.hydro 385 0 0 0 1 3
+// @hydro-local mwr_replay_commit nonce u64 transport.hydro 385 0 0 8 8 3
+// @hydro-local mwr_replay_commit shift u64 transport.hydro 395 0 0 16 8 2
+// @hydro-local mwr_replay_commit wshift usize transport.hydro 402 0 0 24 8 2
+// @hydro-local mwr_replay_commit bshift u64 transport.hydro 403 1 3 0 8 6
+// @hydro-local mwr_replay_commit idx usize transport.hydro 404 1 1 0 8 6
+// @hydro-local mwr_replay_commit nv u64 transport.hydro 407 1 4 0 8 6
+// @hydro-local mwr_replay_commit src_i usize transport.hydro 409 1 2 0 8 6
+// @hydro-local mwr_replay_commit lo u64 transport.hydro 410 0 0 32 8 2
+// @hydro-local mwr_replay_commit hi u64 transport.hydro 411 0 0 40 8 2
+// @hydro-local mwr_replay_commit delta u64 transport.hydro 423 0 0 48 8 2
+// @hydro-local mwr_replay_commit word usize transport.hydro 425 0 0 56 8 2
+// @hydro-local mwr_replay_commit bit u64 transport.hydro 426 0 0 64 8 2
+// @loc transport.hydro:385
 align 4
 mwr_replay_commit:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
@@ -906,12 +1190,15 @@ mwr_replay_commit:
             r_s0 := a0
             mem64[stack + frame.l1] = a1
             mem64[stack + frame.l2] = a2
+        // @loc transport.hydro:386
             t0 = mem64[stack + frame.l1]
             if t0 ~= 0 then
                 goto .L5
             end
+        // @loc transport.hydro:387
             t0 = mem64[stack + frame.l2]
             mem64[r_s0] = t0
+        // @loc transport.hydro:388
             t0 := r_s0
             t0 += 8
             mem64[stack + frame.e0] = t0
@@ -923,6 +1210,7 @@ mwr_replay_commit:
             t0 = 1
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc transport.hydro:389
             t0 := r_s0
             t0 += 8
             mem64[stack + frame.e0] = t0
@@ -934,6 +1222,7 @@ mwr_replay_commit:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc transport.hydro:390
             t0 := r_s0
             t0 += 8
             mem64[stack + frame.e0] = t0
@@ -945,6 +1234,7 @@ mwr_replay_commit:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc transport.hydro:391
             t0 := r_s0
             t0 += 8
             mem64[stack + frame.e0] = t0
@@ -956,14 +1246,17 @@ mwr_replay_commit:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc transport.hydro:392
             goto .ret
             .L5:
+        // @loc transport.hydro:394
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s0]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >u t1 then
+        // @loc transport.hydro:395
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s0]
@@ -971,8 +1264,10 @@ mwr_replay_commit:
             t0 = mem64[stack + frame.e0]
             t0 -= t1
             mem64[stack + frame.l3] = t0
+        // @loc transport.hydro:396
             t0 = mem64[stack + frame.l3]
             if t0 >=u 256 then
+        // @loc transport.hydro:397
             t0 := r_s0
             t0 += 8
             mem64[stack + frame.e0] = t0
@@ -984,6 +1279,7 @@ mwr_replay_commit:
             t0 = 1
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc transport.hydro:398
             t0 := r_s0
             t0 += 8
             mem64[stack + frame.e0] = t0
@@ -995,6 +1291,7 @@ mwr_replay_commit:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc transport.hydro:399
             t0 := r_s0
             t0 += 8
             mem64[stack + frame.e0] = t0
@@ -1006,6 +1303,7 @@ mwr_replay_commit:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc transport.hydro:400
             t0 := r_s0
             t0 += 8
             mem64[stack + frame.e0] = t0
@@ -1018,28 +1316,37 @@ mwr_replay_commit:
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
             else
+        // @loc transport.hydro:402
             t0 = mem64[stack + frame.l3]
             t0 >>= 6
             mem64[stack + frame.l4] = t0
+        // @loc transport.hydro:403
             t0 = mem64[stack + frame.l3]
             t1 = 63
             t0 &= t1
             r_s3 := t0
+        // @loc transport.hydro:404
             r_s1 = 4
+        // @loc transport.hydro:405
             .L6:
             if r_s1 <=u 0 then
                 goto .L7
             end
+        // @loc transport.hydro:406
             t0 := r_s1
             t0 -= 1
             r_s1 := t0
+        // @loc transport.hydro:407
             r_s4 = 0
+        // @loc transport.hydro:408
             t0 = mem64[stack + frame.l4]
             if r_s1 >=u t0 then
+        // @loc transport.hydro:409
             t0 := r_s1
             t1 = mem64[stack + frame.l4]
             t0 -= t1
             r_s2 := t0
+        // @loc transport.hydro:410
             t0 := r_s0
             t0 += 8
             mem64[stack + frame.e0] = t0
@@ -1074,14 +1381,17 @@ mwr_replay_commit:
                 t0 <<= 1
             end
             mem64[stack + frame.l9] = t0
+        // @loc transport.hydro:411
             t0 = 0
             mem64[stack + frame.l10] = t0
+        // @loc transport.hydro:412
             if r_s3 == 0 then
                 goto .L8
             end
             if r_s2 <=u 0 then
                 goto .L8
             end
+        // @loc transport.hydro:413
             t0 := r_s0
             t0 += 8
             mem64[stack + frame.e0] = t0
@@ -1122,11 +1432,13 @@ mwr_replay_commit:
             end
             mem64[stack + frame.l10] = t0
             .L8:
+        // @loc transport.hydro:415
             t0 = mem64[stack + frame.l9]
             t1 = mem64[stack + frame.l10]
             t0 |= t1
             r_s4 := t0
             end
+        // @loc transport.hydro:417
             t0 := r_s0
             t0 += 8
             mem64[stack + frame.e0] = t0
@@ -1140,6 +1452,7 @@ mwr_replay_commit:
             mem64[t1] = t0
             goto .L6
             .L7:
+        // @loc transport.hydro:419
             t0 := r_s0
             t0 += 8
             mem64[stack + frame.e0] = t0
@@ -1156,22 +1469,28 @@ mwr_replay_commit:
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
             end
+        // @loc transport.hydro:421
             t0 = mem64[stack + frame.l2]
             mem64[r_s0] = t0
             else
+        // @loc transport.hydro:423
             t0 = mem64[r_s0]
             t1 = mem64[stack + frame.l2]
             t0 -= t1
             mem64[stack + frame.l11] = t0
+        // @loc transport.hydro:424
             t0 = mem64[stack + frame.l11]
             if t0 <u 256 then
+        // @loc transport.hydro:425
             t0 = mem64[stack + frame.l11]
             t0 >>= 6
             mem64[stack + frame.l12] = t0
+        // @loc transport.hydro:426
             t0 = mem64[stack + frame.l11]
             t1 = 63
             t0 &= t1
             mem64[stack + frame.l13] = t0
+        // @loc transport.hydro:427
             t0 := r_s0
             t0 += 8
             mem64[stack + frame.e0] = t0
@@ -1227,21 +1546,26 @@ mwr_replay_commit:
         ret
     end
 
+// @hydro-local mwr_init_min_noise_len pkt_type u8 transport.hydro 434 1 0 0 1 7
+// @loc transport.hydro:434
 align 4
 mwr_init_min_noise_len:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0
         frame save abi.s0, align 16
             r_s0 := a0
             r_s0 = zext8(r_s0)
+        // @loc transport.hydro:435
             if r_s0 == 1 then
+        // @loc transport.hydro:436
             t0 = 96
             r0 := t0
             goto .ret
             end
+        // @loc transport.hydro:438
             t0 = 32
             r0 := t0
         .ret:
@@ -1249,29 +1573,56 @@ mwr_init_min_noise_len:
         ret
     end
 
+// @hydro-local mwr_cookie_mint cfg const*MwrCookieCfg transport.hydro 444 1 0 0 8 7
+// @hydro-local mwr_cookie_mint peer const*MwrPeerAddr transport.hydro 444 0 0 0 8 3
+// @hydro-local mwr_cookie_mint init_pkt const*u8 transport.hydro 444 1 3 0 8 7
+// @hydro-local mwr_cookie_mint init_len usize transport.hydro 444 1 1 0 8 7
+// @hydro-local mwr_cookie_mint out_pkt64 *u8 transport.hydro 444 1 4 0 8 7
+// @hydro-local mwr_cookie_mint ihdr MwrCleartextHdr transport.hydro 451 0 0 8 16 2
+// @hydro-local mwr_cookie_mint _p *u8 transport.hydro 452 0 0 24 8 2
+// @hydro-local mwr_cookie_mint plen usize transport.hydro 462 0 0 32 8 2
+// @hydro-local mwr_cookie_mint ck_off usize transport.hydro 466 1 2 0 8 6
+// @hydro-local mwr_cookie_mint min_noise usize transport.hydro 470 0 0 40 8 2
+// @hydro-local mwr_cookie_mint cli_epub32 const*u8 transport.hydro 475 0 0 48 8 2
+// @hydro-local mwr_cookie_mint hdr MwrCleartextHdr transport.hydro 477 0 0 56 16 2
+// @hydro-local mwr_cookie_mint ck MwrRetryCookie transport.hydro 486 0 0 72 48 2
+// @loc transport.hydro:444
 align 4
 mwr_cookie_mint:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u64, l5: u8[16], l6: u64, l7: u64, l9: u64, l10: u64, l11: u8[16], l12: u8[48], e0: u64), align 16
+        if_abi win64_x64
+            mov @t0, [rsp + 40]
+        elseif_arch x86_64
+            mov @t0, r8
+        elseif_arch aarch64
+            mov @t0, x4
+        end
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u64, l5: u8[16], l6: u64, l7: u64, l9: u64, l10: u64, l11: u8[16], l12: u8[48], e0: u64), outargs 48, align 16
+            r_s4 := t0
             r_s0 := a0
             mem64[stack + frame.l1] = a1
             r_s3 := a2
             r_s1 := a3
-            r_s4 := a4
+        // @loc transport.hydro:445
             if r_s1 <u 256 then
+        // @loc transport.hydro:446
             movi @t0, 18446744073709551614
             r0 := t0
             goto .ret
             end
+        // @loc transport.hydro:448
             if r_s1 >u 1200 then
+        // @loc transport.hydro:449
             movi @t0, 18446744073709551613
             r0 := t0
             goto .ret
             end
+        // @loc transport.hydro:451
+        // @loc transport.hydro:452
             addr_stack @t0, frame.l5
             a0 := t0
             a1 := r_s3
@@ -1279,6 +1630,7 @@ mwr_cookie_mint:
             invoke smem.copy
             t0 := r0
             mem64[stack + frame.l6] = t0
+        // @loc transport.hydro:453
             addr_stack @t0, frame.l5
             t0 = mem32[t0]
             movi @t1, 827479885
@@ -1301,10 +1653,12 @@ mwr_cookie_mint:
                 goto .L9
             end
             .L10:
+        // @loc transport.hydro:454
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             .L9:
+        // @loc transport.hydro:456
             addr_stack @t0, frame.l5
             t0 = mem8[t0 + 5]
             if t0 == 1 then
@@ -1315,10 +1669,12 @@ mwr_cookie_mint:
             if t0 == 2 then
                 goto .L11
             end
+        // @loc transport.hydro:457
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             .L11:
+        // @loc transport.hydro:459
             addr_stack @t0, frame.l5
             t0 = mem16[t0 + 6]
             mem64[stack + frame.e0] = t0
@@ -1329,35 +1685,44 @@ mwr_cookie_mint:
             t0 = mem64[stack + frame.e0]
             t0 &= t1
             if t0 ~= 0 then
+        // @loc transport.hydro:460
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             end
+        // @loc transport.hydro:462
             addr_stack @t0, frame.l5
             t0 = mem16[t0 + 12]
             mem64[stack + frame.l7] = t0
+        // @loc transport.hydro:463
             t0 = 16
             t1 = mem64[stack + frame.l7]
             t0 += t1
             if t0 >u r_s1 then
+        // @loc transport.hydro:464
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             end
+        // @loc transport.hydro:466
             r_s2 = 0
+        // @loc transport.hydro:467
             addr_stack @t0, frame.l5
             t0 = mem16[t0 + 6]
             t1 = 1
             t0 &= t1
             if t0 ~= 0 then
+        // @loc transport.hydro:468
             r_s2 = 48
             end
+        // @loc transport.hydro:470
             addr_stack @t0, frame.l5
             t0 = mem8[t0 + 5]
             a0 := t0
             invoke mwr_init_min_noise_len
             t0 := r0
             mem64[stack + frame.l9] = t0
+        // @loc transport.hydro:471
             t0 = mem64[stack + frame.l7]
             mem64[stack + frame.e0] = t0
             t0 := r_s2
@@ -1366,43 +1731,52 @@ mwr_cookie_mint:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 <u t1 then
+        // @loc transport.hydro:472
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             end
+        // @loc transport.hydro:475
             t0 := r_s3
             t0 += 16
             t0 += r_s2
             mem64[stack + frame.l10] = t0
+        // @loc transport.hydro:477
+        // @loc transport.hydro:478
             addr_stack @t0, frame.l11
             mem64[stack + frame.e0] = t0
             movi @t0, 827479885
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc transport.hydro:479
             addr_stack @t0, frame.l11
             t0 += 4
             mem64[stack + frame.e0] = t0
             t0 = 1
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
+        // @loc transport.hydro:480
             addr_stack @t0, frame.l11
             t0 += 5
             mem64[stack + frame.e0] = t0
             t0 = 3
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
+        // @loc transport.hydro:481
             addr_stack @t0, frame.l11
             t0 += 6
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
+        // @loc transport.hydro:482
             addr_stack @t0, frame.l11
             t0 += 8
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc transport.hydro:483
             addr_stack @t0, frame.l11
             t0 += 12
             mem64[stack + frame.e0] = t0
@@ -1410,29 +1784,35 @@ mwr_cookie_mint:
             t0 = zext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
+        // @loc transport.hydro:484
             addr_stack @t0, frame.l11
             t0 += 14
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
+        // @loc transport.hydro:486
+        // @loc transport.hydro:487
             addr_stack @t0, frame.l12
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s0 + 8]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc transport.hydro:488
             addr_stack @t0, frame.l12
             t0 += 8
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s0 + 16]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc transport.hydro:489
             addr_stack @t0, frame.l12
             t0 += 12
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc transport.hydro:490
             t0 = mem64[r_s0]
             a0 := t0
             a1 = mem64[stack + frame.l1]
@@ -1445,8 +1825,15 @@ mwr_cookie_mint:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             t0 += t1
-            a4 := t0
+            if_abi win64_x64
+                mov [rsp + 32], @t0
+            elseif_arch x86_64
+                mov r8, @t0
+            elseif_arch aarch64
+                mov x4, @t0
+            end
             invoke mwr_cookie_mac
+        // @loc transport.hydro:492
             a0 := r_s4
             addr_stack @t0, frame.l11
             a1 := t0
@@ -1454,6 +1841,7 @@ mwr_cookie_mint:
             invoke smem.copy
             t0 := r0
             mem64[stack + frame.l6] = t0
+        // @loc transport.hydro:493
             t0 := r_s4
             t0 += 16
             a0 := t0
@@ -1463,6 +1851,7 @@ mwr_cookie_mint:
             invoke smem.copy
             t0 := r0
             mem64[stack + frame.l6] = t0
+        // @loc transport.hydro:494
             t0 = 0
             r0 := t0
         .ret:
@@ -1470,28 +1859,49 @@ mwr_cookie_mint:
         ret
     end
 
+// @hydro-local mwr_cookie_verify_init cfg const*MwrCookieCfg transport.hydro 502 1 0 0 8 7
+// @hydro-local mwr_cookie_verify_init peer const*MwrPeerAddr transport.hydro 502 0 0 0 8 3
+// @hydro-local mwr_cookie_verify_init init_pkt const*u8 transport.hydro 502 1 1 0 8 7
+// @hydro-local mwr_cookie_verify_init init_len usize transport.hydro 502 1 2 0 8 7
+// @hydro-local mwr_cookie_verify_init hdr MwrCleartextHdr transport.hydro 509 0 0 8 16 2
+// @hydro-local mwr_cookie_verify_init _ *u8 transport.hydro 510 0 0 24 8 2
+// @hydro-local mwr_cookie_verify_init plen usize transport.hydro 520 1 3 0 8 6
+// @hydro-local mwr_cookie_verify_init min_noise usize transport.hydro 524 0 0 32 8 2
+// @hydro-local mwr_cookie_verify_init ck MwrRetryCookie transport.hydro 535 0 0 40 48 2
+// @hydro-local mwr_cookie_verify_init _p2 *u8 transport.hydro 536 0 0 88 8 2
+// @hydro-local mwr_cookie_verify_init bucket_ok bool transport.hydro 540 1 4 0 1 6
+// @hydro-local mwr_cookie_verify_init cli_epub const*u8 transport.hydro 548 0 0 96 8 2
+// @hydro-local mwr_cookie_verify_init expect_mac [32]u8 transport.hydro 549 0 0 104 32 2
+// @hydro-local mwr_cookie_verify_init eq bool transport.hydro 551 0 0 136 1 2
+// @loc transport.hydro:502
 align 4
 mwr_cookie_verify_init:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u64, l4: u8[16], l5: u64, l7: u64, l8: u8[48], l9: u64, l11: u64, l12: u8[32], l13: u64, e0: u64), align 16
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u64, l4: u8[16], l5: u64, l7: u64, l8: u8[48], l9: u64, l11: u64, l12: u8[32], l13: u64, e0: u64), outargs 48, align 16
             r_s0 := a0
             mem64[stack + frame.l1] = a1
             r_s1 := a2
             r_s2 := a3
+        // @loc transport.hydro:503
             if r_s2 <u 256 then
+        // @loc transport.hydro:504
             movi @t0, 18446744073709551614
             r0 := t0
             goto .ret
             end
+        // @loc transport.hydro:506
             if r_s2 >u 1200 then
+        // @loc transport.hydro:507
             movi @t0, 18446744073709551613
             r0 := t0
             goto .ret
             end
+        // @loc transport.hydro:509
+        // @loc transport.hydro:510
             addr_stack @t0, frame.l4
             a0 := t0
             a1 := r_s1
@@ -1499,6 +1909,7 @@ mwr_cookie_verify_init:
             invoke smem.copy
             t0 := r0
             mem64[stack + frame.l5] = t0
+        // @loc transport.hydro:511
             addr_stack @t0, frame.l4
             t0 = mem32[t0]
             movi @t1, 827479885
@@ -1521,10 +1932,12 @@ mwr_cookie_verify_init:
                 goto .L12
             end
             .L13:
+        // @loc transport.hydro:512
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             .L12:
+        // @loc transport.hydro:514
             addr_stack @t0, frame.l4
             t0 = mem8[t0 + 5]
             if t0 == 1 then
@@ -1535,10 +1948,12 @@ mwr_cookie_verify_init:
             if t0 == 2 then
                 goto .L14
             end
+        // @loc transport.hydro:515
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             .L14:
+        // @loc transport.hydro:517
             addr_stack @t0, frame.l4
             t0 = mem16[t0 + 6]
             mem64[stack + frame.e0] = t0
@@ -1549,49 +1964,62 @@ mwr_cookie_verify_init:
             t0 = mem64[stack + frame.e0]
             t0 &= t1
             if t0 ~= 0 then
+        // @loc transport.hydro:518
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             end
+        // @loc transport.hydro:520
             addr_stack @t0, frame.l4
             t0 = mem16[t0 + 12]
             r_s3 := t0
+        // @loc transport.hydro:521
             t0 = 16
             t0 += r_s3
             if t0 >u r_s2 then
+        // @loc transport.hydro:522
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             end
+        // @loc transport.hydro:524
             addr_stack @t0, frame.l4
             t0 = mem8[t0 + 5]
             a0 := t0
             invoke mwr_init_min_noise_len
             t0 := r0
             mem64[stack + frame.l7] = t0
+        // @loc transport.hydro:525
             addr_stack @t0, frame.l4
             t0 = mem16[t0 + 6]
             t1 = 1
             t0 &= t1
             if t0 == 0 then
+        // @loc transport.hydro:526
             t0 = mem64[stack + frame.l7]
             if r_s3 <u t0 then
+        // @loc transport.hydro:527
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             end
+        // @loc transport.hydro:529
             movi @t0, 18446744073709551612
             r0 := t0
             goto .ret
             end
+        // @loc transport.hydro:531
             t0 = 48
             t1 = mem64[stack + frame.l7]
             t0 += t1
             if r_s3 <u t0 then
+        // @loc transport.hydro:532
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             end
+        // @loc transport.hydro:535
+        // @loc transport.hydro:536
             addr_stack @t0, frame.l8
             a0 := t0
             t0 := r_s1
@@ -1601,6 +2029,7 @@ mwr_cookie_verify_init:
             invoke smem.copy
             t0 := r0
             mem64[stack + frame.l9] = t0
+        // @loc transport.hydro:537
             addr_stack @t0, frame.l8
             t0 = mem32[t0 + 12]
             if t0 ~= 0 then
@@ -1616,10 +2045,12 @@ mwr_cookie_verify_init:
                 goto .L15
             end
             .L16:
+        // @loc transport.hydro:538
             movi @t0, 18446744073709551612
             r0 := t0
             goto .ret
             .L15:
+        // @loc transport.hydro:540
             addr_stack @t0, frame.l8
             t0 = mem64[t0]
             mem64[stack + frame.e0] = t0
@@ -1632,6 +2063,7 @@ mwr_cookie_verify_init:
                 t0 = 0
             end
             r_s4 := t0
+        // @loc transport.hydro:541
             if r_s4 ~= 0 then
                 goto .L17
             end
@@ -1649,19 +2081,25 @@ mwr_cookie_verify_init:
             if t0 ~= t1 then
                 goto .L17
             end
+        // @loc transport.hydro:542
             r_s4 = 1
             .L17:
+        // @loc transport.hydro:544
             if r_s4 ~= 0 then
                 goto .L18
             end
+        // @loc transport.hydro:545
             movi @t0, 18446744073709551612
             r0 := t0
             goto .ret
             .L18:
+        // @loc transport.hydro:548
             t0 := r_s1
             t0 += 16
             t0 += 48
             mem64[stack + frame.l11] = t0
+        // @loc transport.hydro:549
+        // @loc transport.hydro:550
             t0 = mem64[r_s0]
             a0 := t0
             a1 = mem64[stack + frame.l1]
@@ -1674,8 +2112,15 @@ mwr_cookie_verify_init:
             t0 = 0
             t1 = mem64[stack + frame.e0]
             t0 += t1
-            a4 := t0
+            if_abi win64_x64
+                mov [rsp + 32], @t0
+            elseif_arch x86_64
+                mov r8, @t0
+            elseif_arch aarch64
+                mov x4, @t0
+            end
             invoke mwr_cookie_mac
+        // @loc transport.hydro:551
             addr_stack @t0, frame.l8
             t0 += 16
             mem64[stack + frame.e0] = t0
@@ -1693,6 +2138,7 @@ mwr_cookie_verify_init:
             invoke smem.ct_eq
             t0 := r0
             mem64[stack + frame.l13] = t0
+        // @loc transport.hydro:552
             addr_stack @t0, frame.l12
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -1701,14 +2147,17 @@ mwr_cookie_verify_init:
             a0 := t0
             a1 = 32
             invoke smem.secure_zero
+        // @loc transport.hydro:553
             t0 = mem64[stack + frame.l13]
             if t0 ~= 0 then
                 goto .L19
             end
+        // @loc transport.hydro:554
             movi @t0, 18446744073709551612
             r0 := t0
             goto .ret
             .L19:
+        // @loc transport.hydro:556
             t0 = 0
             r0 := t0
         .ret:
@@ -1716,27 +2165,55 @@ mwr_cookie_verify_init:
         ret
     end
 
+// @hydro-local mwr_build_init_pkt pkt_type u8 transport.hydro 560 1 4 0 1 7
+// @hydro-local mwr_build_init_pkt cookie const*MwrRetryCookie transport.hydro 560 0 0 0 8 3
+// @hydro-local mwr_build_init_pkt noise_msg const*u8 transport.hydro 560 0 0 8 8 3
+// @hydro-local mwr_build_init_pkt noise_len usize transport.hydro 560 1 2 0 8 7
+// @hydro-local mwr_build_init_pkt out_buf *u8 transport.hydro 560 1 3 0 8 7
+// @hydro-local mwr_build_init_pkt out_cap usize transport.hydro 560 0 0 16 8 3
+// @hydro-local mwr_build_init_pkt flags u16 transport.hydro 567 0 0 24 2 2
+// @hydro-local mwr_build_init_pkt ck_len usize transport.hydro 568 0 0 32 8 2
+// @hydro-local mwr_build_init_pkt plen usize transport.hydro 573 0 0 40 8 2
+// @hydro-local mwr_build_init_pkt raw_len usize transport.hydro 574 0 0 48 8 2
+// @hydro-local mwr_build_init_pkt total_len usize transport.hydro 578 1 1 0 8 6
+// @hydro-local mwr_build_init_pkt hdr MwrCleartextHdr transport.hydro 586 0 0 56 16 2
+// @hydro-local mwr_build_init_pkt _p *u8 transport.hydro 595 0 0 72 8 2
+// @hydro-local mwr_build_init_pkt off usize transport.hydro 596 1 0 0 8 6
+// @loc transport.hydro:560
 align 4
 mwr_build_init_pkt:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+        if_abi win64_x64
+            mov @t0, [rsp + 40]
+            mov @t1, [rsp + 48]
+        elseif_arch x86_64
+            mov @t0, r8
+            mov @t1, r9
+        elseif_arch aarch64
+            mov @t0, x4
+            mov @t1, x5
+        end
         frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u64, l2: u64, l5: u64, l6: u64, l7: u64, l8: u64, l9: u64, l11: u8[16], l12: u64, e0: u64), align 16
+            r_s3 := t0
+            t0 := t1
+            mem64[stack + frame.l5] = t0
             r_s4 := a0
             r_s4 = zext8(r_s4)
             mem64[stack + frame.l1] = a1
             mem64[stack + frame.l2] = a2
             r_s2 := a3
-            r_s3 := a4
-            mem64[stack + frame.l5] = a5
+        // @loc transport.hydro:561
             if r_s4 == 1 then
                 goto .L20
             end
             if r_s4 == 2 then
                 goto .L20
             end
+        // @loc transport.hydro:562
             t0 = 0
             mem64[stack + frame.e0] = t0
             movi @t0, 18446744073709551615
@@ -1744,7 +2221,9 @@ mwr_build_init_pkt:
             r0 = mem64[stack + frame.e0]
             goto .ret
             .L20:
+        // @loc transport.hydro:564
             if r_s2 <u 32 then
+        // @loc transport.hydro:565
             t0 = 0
             mem64[stack + frame.e0] = t0
             movi @t0, 18446744073709551615
@@ -1752,26 +2231,35 @@ mwr_build_init_pkt:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
+        // @loc transport.hydro:567
             t0 = 0
             mem64[stack + frame.l6] = t0
+        // @loc transport.hydro:568
             t0 = 0
             mem64[stack + frame.l7] = t0
+        // @loc transport.hydro:569
             t0 = mem64[stack + frame.l1]
             if t0 ~= 0 then
+        // @loc transport.hydro:570
             t0 = 1
             mem64[stack + frame.l6] = t0
+        // @loc transport.hydro:571
             t0 = 48
             mem64[stack + frame.l7] = t0
             end
+        // @loc transport.hydro:573
             t0 = mem64[stack + frame.l7]
             t0 += r_s2
             mem64[stack + frame.l8] = t0
+        // @loc transport.hydro:574
             t0 = 16
             t1 = mem64[stack + frame.l8]
             t0 += t1
             mem64[stack + frame.l9] = t0
+        // @loc transport.hydro:575
             t0 = mem64[stack + frame.l9]
             if t0 >u 1200 then
+        // @loc transport.hydro:576
             t0 = 0
             mem64[stack + frame.e0] = t0
             movi @t0, 18446744073709551613
@@ -1779,12 +2267,17 @@ mwr_build_init_pkt:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
+        // @loc transport.hydro:578
             r_s1 = mem64[stack + frame.l9]
+        // @loc transport.hydro:579
             if r_s1 <u 256 then
+        // @loc transport.hydro:580
             r_s1 = 256
             end
+        // @loc transport.hydro:582
             t0 = mem64[stack + frame.l5]
             if r_s1 >u t0 then
+        // @loc transport.hydro:583
             t0 = 0
             mem64[stack + frame.e0] = t0
             movi @t0, 18446744073709551613
@@ -1792,35 +2285,42 @@ mwr_build_init_pkt:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
+        // @loc transport.hydro:586
+        // @loc transport.hydro:587
             addr_stack @t0, frame.l11
             mem64[stack + frame.e0] = t0
             movi @t0, 827479885
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc transport.hydro:588
             addr_stack @t0, frame.l11
             t0 += 4
             mem64[stack + frame.e0] = t0
             t0 = 1
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
+        // @loc transport.hydro:589
             addr_stack @t0, frame.l11
             t0 += 5
             mem64[stack + frame.e0] = t0
             t0 := r_s4
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
+        // @loc transport.hydro:590
             addr_stack @t0, frame.l11
             t0 += 6
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l6]
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
+        // @loc transport.hydro:591
             addr_stack @t0, frame.l11
             t0 += 8
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc transport.hydro:592
             addr_stack @t0, frame.l11
             t0 += 12
             mem64[stack + frame.e0] = t0
@@ -1828,12 +2328,14 @@ mwr_build_init_pkt:
             t0 = zext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
+        // @loc transport.hydro:593
             addr_stack @t0, frame.l11
             t0 += 14
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
+        // @loc transport.hydro:595
             a0 := r_s3
             addr_stack @t0, frame.l11
             a1 := t0
@@ -1841,9 +2343,12 @@ mwr_build_init_pkt:
             invoke smem.copy
             t0 := r0
             mem64[stack + frame.l12] = t0
+        // @loc transport.hydro:596
             r_s0 = 16
+        // @loc transport.hydro:597
             t0 = mem64[stack + frame.l7]
             if t0 >u 0 then
+        // @loc transport.hydro:598
             t0 := r_s3
             t0 += r_s0
             a0 := t0
@@ -1853,10 +2358,12 @@ mwr_build_init_pkt:
             invoke smem.copy
             t0 := r0
             mem64[stack + frame.l12] = t0
+        // @loc transport.hydro:599
             t0 := r_s0
             t0 += 48
             r_s0 := t0
             end
+        // @loc transport.hydro:601
             t0 := r_s3
             t0 += r_s0
             a0 := t0
@@ -1865,10 +2372,13 @@ mwr_build_init_pkt:
             invoke smem.copy
             t0 := r0
             mem64[stack + frame.l12] = t0
+        // @loc transport.hydro:602
             t0 := r_s0
             t0 += r_s2
             r_s0 := t0
+        // @loc transport.hydro:603
             if r_s1 >u r_s0 then
+        // @loc transport.hydro:604
             t0 := r_s3
             t0 += r_s0
             a0 := t0
@@ -1879,6 +2389,7 @@ mwr_build_init_pkt:
             t0 := r0
             mem64[stack + frame.l12] = t0
             end
+        // @loc transport.hydro:606
             t0 := r_s1
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -1889,22 +2400,45 @@ mwr_build_init_pkt:
         ret
     end
 
+// @hydro-local mwr_hs_init ns *noise.NoiseState transport.hydro 611 1 0 0 8 7
+// @hydro-local mwr_hs_init pattern u32 transport.hydro 611 1 1 0 4 7
+// @hydro-local mwr_hs_init is_initiator u32 transport.hydro 611 1 2 0 4 7
+// @hydro-local mwr_hs_init s_priv const*u8 transport.hydro 611 1 3 0 8 7
+// @hydro-local mwr_hs_init e_priv const*u8 transport.hydro 611 1 4 0 8 7
+// @hydro-local mwr_hs_init rs_pub const*u8 transport.hydro 611 0 0 0 8 3
+// @hydro-local mwr_hs_init pro [13]u8 transport.hydro 612 0 0 8 13 2
+// @hydro-local mwr_hs_init cfg noise.NoiseConfig transport.hydro 615 0 0 24 56 2
+// @hydro-local mwr_hs_init ok bool transport.hydro 625 0 0 80 1 2
+// @loc transport.hydro:611
 align 4
 mwr_hs_init:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+        if_abi win64_x64
+            mov @t0, [rsp + 40]
+            mov @t1, [rsp + 48]
+        elseif_arch x86_64
+            mov @t0, r8
+            mov @t1, r9
+        elseif_arch aarch64
+            mov @t0, x4
+            mov @t1, x5
+        end
         frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l5: u64, l6: u8[16], l7: u8[56], l8: u64, e0: u64, e1: u64), align 16
+            r_s4 := t0
+            t0 := t1
+            mem64[stack + frame.l5] = t0
             r_s0 := a0
             r_s1 := a1
             r_s1:32 := r_s1:32
             r_s2 := a2
             r_s2:32 := r_s2:32
             r_s3 := a3
-            r_s4 := a4
-            mem64[stack + frame.l5] = a5
+        // @loc transport.hydro:612
+        // @loc transport.hydro:613
             addr_stack @t0, frame.l6
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -1912,17 +2446,21 @@ mwr_hs_init:
             t0 += t1
             a0 := t0
             invoke mwr_fill_prologue
+        // @loc transport.hydro:615
+        // @loc transport.hydro:616
             addr_stack @t0, frame.l7
             mem64[stack + frame.e0] = t0
             t0 := r_s1
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc transport.hydro:617
             addr_stack @t0, frame.l7
             t0 += 4
             mem64[stack + frame.e0] = t0
             t0 := r_s2
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc transport.hydro:618
             addr_stack @t0, frame.l7
             t0 += 8
             mem64[stack + frame.e0] = t0
@@ -1933,50 +2471,59 @@ mwr_hs_init:
             t0 += t1
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc transport.hydro:619
             addr_stack @t0, frame.l7
             t0 += 16
             mem64[stack + frame.e0] = t0
             t0 = 13
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc transport.hydro:620
             addr_stack @t0, frame.l7
             t0 += 24
             mem64[stack + frame.e0] = t0
             t0 := r_s3
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc transport.hydro:621
             addr_stack @t0, frame.l7
             t0 += 32
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc transport.hydro:622
             addr_stack @t0, frame.l7
             t0 += 40
             mem64[stack + frame.e0] = t0
             t0 := r_s4
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc transport.hydro:623
             addr_stack @t0, frame.l7
             t0 += 48
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l5]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc transport.hydro:625
             a0 := r_s0
             addr_stack @t0, frame.l7
             a1 := t0
             invoke noise.init
             t0 := r0
             mem64[stack + frame.l8] = t0
+        // @loc transport.hydro:626
             t0 = mem64[stack + frame.l8]
             if t0 ~= 0 then
                 goto .L21
             end
+        // @loc transport.hydro:627
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             .L21:
+        // @loc transport.hydro:629
             t0 = 0
             r0 := t0
         .ret:
@@ -1984,31 +2531,76 @@ mwr_hs_init:
         ret
     end
 
+// @hydro-local mwr_hs_write ns *noise.NoiseState transport.hydro 632 1 0 0 8 7
+// @hydro-local mwr_hs_write payload const*u8 transport.hydro 632 1 1 0 8 7
+// @hydro-local mwr_hs_write payload_len usize transport.hydro 632 1 2 0 8 7
+// @hydro-local mwr_hs_write out *u8 transport.hydro 632 1 3 0 8 7
+// @hydro-local mwr_hs_write out_cap usize transport.hydro 632 1 4 0 8 7
+// @hydro-local mwr_hs_write mp noise.MessageParams transport.hydro 633 0 0 0 32 2
+// @hydro-local mwr_hs_write written usize transport.hydro 638 0 0 32 8 2
+// @hydro-local mwr_hs_write ok bool transport.hydro 638 0 0 40 1 2
+// @loc transport.hydro:632
 align 4
 mwr_hs_write:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l5: u64, l6: u64, e0: u64), align 16
+        if_abi win64_x64
+            mov @t0, [rsp + 40]
+        elseif_arch x86_64
+            mov @t0, r8
+        elseif_arch aarch64
+            mov @t0, x4
+        end
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l5: u8[32], l6: u64, l7: u64, e0: u64), align 16
+            r_s4 := t0
             r_s0 := a0
             r_s1 := a1
             r_s2 := a2
             r_s3 := a3
-            r_s4 := a4
+        // @loc transport.hydro:633
+        // @loc transport.hydro:634
+            addr_stack @t0, frame.l5
+            mem64[stack + frame.e0] = t0
+            t0 := r_s1
+            t1 = mem64[stack + frame.e0]
+            mem64[t1] = t0
+        // @loc transport.hydro:635
+            addr_stack @t0, frame.l5
+            t0 += 8
+            mem64[stack + frame.e0] = t0
+            t0 := r_s2
+            t1 = mem64[stack + frame.e0]
+            mem64[t1] = t0
+        // @loc transport.hydro:636
+            addr_stack @t0, frame.l5
+            t0 += 16
+            mem64[stack + frame.e0] = t0
+            t0 := r_s3
+            t1 = mem64[stack + frame.e0]
+            mem64[t1] = t0
+        // @loc transport.hydro:637
+            addr_stack @t0, frame.l5
+            t0 += 24
+            mem64[stack + frame.e0] = t0
+            t0 := r_s4
+            t1 = mem64[stack + frame.e0]
+            mem64[t1] = t0
+        // @loc transport.hydro:638
             a0 := r_s0
-            a1 := r_s1
-            a2 := r_s2
-            a3 := r_s3
-            a4 := r_s4
+            addr_stack @t0, frame.l5
+            a1 := t0
             invoke noise.write_message
-            mem64[stack + frame.l5] = r0
-            mem64[stack + frame.l6] = r1
-            t0 = mem64[stack + frame.l6]
+            mem64[stack + frame.l6] = r0
+            mem64[stack + frame.l7] = r1
+        // @loc transport.hydro:639
+            t0 = mem64[stack + frame.l7]
             if t0 ~= 0 then
                 goto .L22
             end
+        // @loc transport.hydro:640
             t0 = 0
             mem64[stack + frame.e0] = t0
             movi @t0, 18446744073709551607
@@ -2016,7 +2608,8 @@ mwr_hs_write:
             r0 = mem64[stack + frame.e0]
             goto .ret
             .L22:
-            t0 = mem64[stack + frame.l5]
+        // @loc transport.hydro:642
+            t0 = mem64[stack + frame.l6]
             mem64[stack + frame.e0] = t0
             t0 = 0
             r1 := t0
@@ -2026,31 +2619,76 @@ mwr_hs_write:
         ret
     end
 
+// @hydro-local mwr_hs_read ns *noise.NoiseState transport.hydro 645 1 0 0 8 7
+// @hydro-local mwr_hs_read msg const*u8 transport.hydro 645 1 1 0 8 7
+// @hydro-local mwr_hs_read msg_len usize transport.hydro 645 1 2 0 8 7
+// @hydro-local mwr_hs_read out *u8 transport.hydro 645 1 3 0 8 7
+// @hydro-local mwr_hs_read out_cap usize transport.hydro 645 1 4 0 8 7
+// @hydro-local mwr_hs_read mp noise.MessageParams transport.hydro 646 0 0 0 32 2
+// @hydro-local mwr_hs_read written usize transport.hydro 651 0 0 32 8 2
+// @hydro-local mwr_hs_read ok bool transport.hydro 651 0 0 40 1 2
+// @loc transport.hydro:645
 align 4
 mwr_hs_read:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l5: u64, l6: u64, e0: u64), align 16
+        if_abi win64_x64
+            mov @t0, [rsp + 40]
+        elseif_arch x86_64
+            mov @t0, r8
+        elseif_arch aarch64
+            mov @t0, x4
+        end
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l5: u8[32], l6: u64, l7: u64, e0: u64), align 16
+            r_s4 := t0
             r_s0 := a0
             r_s1 := a1
             r_s2 := a2
             r_s3 := a3
-            r_s4 := a4
+        // @loc transport.hydro:646
+        // @loc transport.hydro:647
+            addr_stack @t0, frame.l5
+            mem64[stack + frame.e0] = t0
+            t0 := r_s1
+            t1 = mem64[stack + frame.e0]
+            mem64[t1] = t0
+        // @loc transport.hydro:648
+            addr_stack @t0, frame.l5
+            t0 += 8
+            mem64[stack + frame.e0] = t0
+            t0 := r_s2
+            t1 = mem64[stack + frame.e0]
+            mem64[t1] = t0
+        // @loc transport.hydro:649
+            addr_stack @t0, frame.l5
+            t0 += 16
+            mem64[stack + frame.e0] = t0
+            t0 := r_s3
+            t1 = mem64[stack + frame.e0]
+            mem64[t1] = t0
+        // @loc transport.hydro:650
+            addr_stack @t0, frame.l5
+            t0 += 24
+            mem64[stack + frame.e0] = t0
+            t0 := r_s4
+            t1 = mem64[stack + frame.e0]
+            mem64[t1] = t0
+        // @loc transport.hydro:651
             a0 := r_s0
-            a1 := r_s1
-            a2 := r_s2
-            a3 := r_s3
-            a4 := r_s4
+            addr_stack @t0, frame.l5
+            a1 := t0
             invoke noise.read_message
-            mem64[stack + frame.l5] = r0
-            mem64[stack + frame.l6] = r1
-            t0 = mem64[stack + frame.l6]
+            mem64[stack + frame.l6] = r0
+            mem64[stack + frame.l7] = r1
+        // @loc transport.hydro:652
+            t0 = mem64[stack + frame.l7]
             if t0 ~= 0 then
                 goto .L23
             end
+        // @loc transport.hydro:653
             t0 = 0
             mem64[stack + frame.e0] = t0
             movi @t0, 18446744073709551610
@@ -2058,7 +2696,8 @@ mwr_hs_read:
             r0 = mem64[stack + frame.e0]
             goto .ret
             .L23:
-            t0 = mem64[stack + frame.l5]
+        // @loc transport.hydro:655
+            t0 = mem64[stack + frame.l6]
             mem64[stack + frame.e0] = t0
             t0 = 0
             r1 := t0
@@ -2068,16 +2707,20 @@ mwr_hs_read:
         ret
     end
 
+// @hydro-local mwr_hs_remote_static ns const*noise.NoiseState transport.hydro 658 1 0 0 8 7
+// @hydro-local mwr_hs_remote_static out32 *u8 transport.hydro 658 1 1 0 8 7
+// @loc transport.hydro:658
 align 4
 mwr_hs_remote_static:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1
         frame save abi.lr, abi.s0, abi.s1, align 16
             r_s0 := a0
             r_s1 := a1
+        // @loc transport.hydro:659
             a0 := r_s0
             a1 := r_s1
             invoke noise.remote_static
@@ -2086,10 +2729,20 @@ mwr_hs_remote_static:
         ret
     end
 
+// @hydro-local mwr_hs_finish ns *noise.NoiseState transport.hydro 662 1 1 0 8 7
+// @hydro-local mwr_hs_finish sess *MwrSession transport.hydro 662 1 0 0 8 7
+// @hydro-local mwr_hs_finish session_id u32 transport.hydro 662 1 4 0 4 7
+// @hydro-local mwr_hs_finish now_ms u64 transport.hydro 662 1 2 0 8 7
+// @hydro-local mwr_hs_finish tx_cs noise.NoiseCipher transport.hydro 663 0 0 0 48 2
+// @hydro-local mwr_hs_finish rx_cs noise.NoiseCipher transport.hydro 664 0 0 48 48 2
+// @hydro-local mwr_hs_finish is_init u8 transport.hydro 665 0 0 96 1 2
+// @hydro-local mwr_hs_finish ok bool transport.hydro 666 0 0 104 1 2
+// @hydro-local mwr_hs_finish _p *u8 transport.hydro 673 1 3 0 8 6
+// @loc transport.hydro:662
 align 4
 mwr_hs_finish:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
@@ -2099,9 +2752,13 @@ mwr_hs_finish:
             r_s4 := a2
             r_s4:32 := r_s4:32
             r_s2 := a3
+        // @loc transport.hydro:663
+        // @loc transport.hydro:664
+        // @loc transport.hydro:665
             t0 = mem32[r_s1 + 308]
             t0 = zext8(t0)
             mem64[stack + frame.l6] = t0
+        // @loc transport.hydro:666
             a0 := r_s1
             addr_stack @t0, frame.l4
             a1 := t0
@@ -2110,38 +2767,49 @@ mwr_hs_finish:
             invoke noise.split
             t0 := r0
             mem64[stack + frame.l7] = t0
+        // @loc transport.hydro:667
             t0 = mem64[stack + frame.l7]
             if t0 ~= 0 then
                 goto .L24
             end
+        // @loc transport.hydro:668
             addr_stack @t0, frame.l4
             a0 := t0
             a1 = 48
             invoke smem.secure_zero
+        // @loc transport.hydro:669
             addr_stack @t0, frame.l5
             a0 := t0
             a1 = 48
             invoke smem.secure_zero
+        // @loc transport.hydro:670
             movi @t0, 18446744073709551607
             r0 := t0
             goto .ret
             .L24:
+        // @loc transport.hydro:673
             t0 := r_s0
             a0 := t0
             a1 = 256
             invoke smem.zero
             t0 := r0
             r_s3 := t0
+        // @loc transport.hydro:674
             t0 := r_s4
             mem32[r_s0] = t0
+        // @loc transport.hydro:675
             t0 = mem64[stack + frame.l6]
             mem8[r_s0 + 4] = t0
+        // @loc transport.hydro:676
             t0 = 0
             mem8[r_s0 + 5] = t0
+        // @loc transport.hydro:677
             t0 = 0
             mem8[r_s0 + 6] = t0
+        // @loc transport.hydro:678
             t0 = 2
             mem8[r_s0 + 7] = t0
+        // @loc transport.hydro:679
             t0 := r_s0
             t0 += 8
             mem64[stack + frame.e0] = t0
@@ -2159,6 +2827,7 @@ mwr_hs_finish:
             invoke smem.copy
             t0 := r0
             r_s3 := t0
+        // @loc transport.hydro:680
             t0 := r_s0
             t0 += 40
             mem64[stack + frame.e0] = t0
@@ -2176,24 +2845,31 @@ mwr_hs_finish:
             invoke smem.copy
             t0 := r0
             r_s3 := t0
+        // @loc transport.hydro:681
             t0 = 1
             mem64[r_s0 + 104] = t0
+        // @loc transport.hydro:682
             t0 := r_s2
             mem64[r_s0 + 128] = t0
+        // @loc transport.hydro:683
             t0 := r_s2
             mem64[r_s0 + 144] = t0
+        // @loc transport.hydro:684
             t0 := r_s0
             t0 += 152
             a0 := t0
             invoke mwr_replay_init
+        // @loc transport.hydro:686
             addr_stack @t0, frame.l4
             a0 := t0
             a1 = 48
             invoke smem.secure_zero
+        // @loc transport.hydro:687
             addr_stack @t0, frame.l5
             a0 := t0
             a1 = 48
             invoke smem.secure_zero
+        // @loc transport.hydro:688
             t0 = 0
             r0 := t0
         .ret:
@@ -2201,17 +2877,26 @@ mwr_hs_finish:
         ret
     end
 
+// @hydro-local mwr_ticket_seal p const*MwrTicketParams transport.hydro 693 1 0 0 8 7
+// @hydro-local mwr_ticket_seal total usize transport.hydro 697 1 1 0 8 6
+// @hydro-local mwr_ticket_seal hdr MwrTicketHdr transport.hydro 702 0 0 0 32 2
+// @hydro-local mwr_ticket_seal _p *u8 transport.hydro 709 1 2 0 8 6
+// @hydro-local mwr_ticket_seal ap aead.AeadParams transport.hydro 714 0 0 32 64 2
+// @hydro-local mwr_ticket_seal ok bool transport.hydro 724 1 3 0 1 6
+// @loc transport.hydro:693
 align 4
 mwr_ticket_seal:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
         frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(l2: u8[32], l4: u8[64], e0: u64, e1: u64), align 16
             r_s0 := a0
+        // @loc transport.hydro:694
             t0 = mem64[r_s0 + 24]
             if t0 >u 1024 then
+        // @loc transport.hydro:695
             t0 = 0
             mem64[stack + frame.e0] = t0
             movi @t0, 18446744073709551615
@@ -2219,6 +2904,7 @@ mwr_ticket_seal:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
+        // @loc transport.hydro:697
             t0 = 32
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s0 + 24]
@@ -2227,8 +2913,10 @@ mwr_ticket_seal:
             t0 += t1
             t0 += 16
             r_s1 := t0
+        // @loc transport.hydro:698
             t0 = mem64[r_s0 + 40]
             if r_s1 >u t0 then
+        // @loc transport.hydro:699
             t0 = 0
             mem64[stack + frame.e0] = t0
             movi @t0, 18446744073709551613
@@ -2236,29 +2924,35 @@ mwr_ticket_seal:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
+        // @loc transport.hydro:702
+        // @loc transport.hydro:703
             addr_stack @t0, frame.l2
             mem64[stack + frame.e0] = t0
             movi @t0, 1414223693
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc transport.hydro:704
             addr_stack @t0, frame.l2
             t0 += 4
             mem64[stack + frame.e0] = t0
             t0 = 1
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
+        // @loc transport.hydro:705
             addr_stack @t0, frame.l2
             t0 += 6
             mem64[stack + frame.e0] = t0
             t0 = mem16[r_s0 + 56]
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
+        // @loc transport.hydro:706
             addr_stack @t0, frame.l2
             t0 += 8
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s0 + 48]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc transport.hydro:707
             addr_stack @t0, frame.l2
             t0 += 12
             mem64[stack + frame.e0] = t0
@@ -2266,12 +2960,14 @@ mwr_ticket_seal:
             t0 = zext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
+        // @loc transport.hydro:708
             addr_stack @t0, frame.l2
             t0 += 14
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
+        // @loc transport.hydro:709
             addr_stack @t0, frame.l2
             t0 += 16
             mem64[stack + frame.e0] = t0
@@ -2285,12 +2981,14 @@ mwr_ticket_seal:
             invoke smem.copy
             t0 := r0
             r_s2 := t0
+        // @loc transport.hydro:710
             addr_stack @t0, frame.l2
             t0 += 28
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s0 + 52]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc transport.hydro:712
             t0 = mem64[r_s0 + 32]
             a0 := t0
             addr_stack @t0, frame.l2
@@ -2299,35 +2997,42 @@ mwr_ticket_seal:
             invoke smem.copy
             t0 := r0
             r_s2 := t0
+        // @loc transport.hydro:714
+        // @loc transport.hydro:715
             addr_stack @t0, frame.l4
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s0]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc transport.hydro:716
             addr_stack @t0, frame.l4
             t0 += 8
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s0 + 8]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc transport.hydro:717
             addr_stack @t0, frame.l4
             t0 += 16
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s0 + 32]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc transport.hydro:718
             addr_stack @t0, frame.l4
             t0 += 24
             mem64[stack + frame.e0] = t0
             t0 = 32
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc transport.hydro:719
             addr_stack @t0, frame.l4
             t0 += 32
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s0 + 16]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc transport.hydro:720
             addr_stack @t0, frame.l4
             t0 += 40
             mem64[stack + frame.e0] = t0
@@ -2335,12 +3040,14 @@ mwr_ticket_seal:
             t0 += 32
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc transport.hydro:721
             addr_stack @t0, frame.l4
             t0 += 48
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s0 + 24]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc transport.hydro:722
             addr_stack @t0, frame.l4
             t0 += 56
             mem64[stack + frame.e0] = t0
@@ -2353,14 +3060,17 @@ mwr_ticket_seal:
             t0 += t1
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc transport.hydro:724
             addr_stack @t0, frame.l4
             a0 := t0
             invoke aead.seal
             t0 := r0
             r_s3 := t0
+        // @loc transport.hydro:725
             if r_s3 ~= 0 then
                 goto .L25
             end
+        // @loc transport.hydro:726
             t0 = 0
             mem64[stack + frame.e0] = t0
             movi @t0, 18446744073709551610
@@ -2368,6 +3078,7 @@ mwr_ticket_seal:
             r0 = mem64[stack + frame.e0]
             goto .ret
             .L25:
+        // @loc transport.hydro:728
             t0 := r_s1
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -2378,23 +3089,49 @@ mwr_ticket_seal:
         ret
     end
 
+// @hydro-local mwr_ticket_open key32 const*u8 transport.hydro 731 1 4 0 8 7
+// @hydro-local mwr_ticket_open sealed const*u8 transport.hydro 731 1 1 0 8 7
+// @hydro-local mwr_ticket_open sealed_len usize transport.hydro 731 1 2 0 8 7
+// @hydro-local mwr_ticket_open out_plain *u8 transport.hydro 731 0 0 0 8 3
+// @hydro-local mwr_ticket_open out_cap usize transport.hydro 731 0 0 8 8 3
+// @hydro-local mwr_ticket_open out_hdr *MwrTicketHdr transport.hydro 731 1 3 0 8 7
+// @hydro-local mwr_ticket_open hdr MwrTicketHdr transport.hydro 735 0 0 16 32 2
+// @hydro-local mwr_ticket_open _ *u8 transport.hydro 736 0 0 48 8 2
+// @hydro-local mwr_ticket_open plen usize transport.hydro 740 1 0 0 8 6
+// @hydro-local mwr_ticket_open ap aead.AeadParams transport.hydro 748 0 0 56 64 2
+// @hydro-local mwr_ticket_open ok bool transport.hydro 758 0 0 120 1 2
+// @hydro-local mwr_ticket_open _ *u8 transport.hydro 763 0 0 128 8 2
+// @loc transport.hydro:731
 align 4
 mwr_ticket_open:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+        if_abi win64_x64
+            mov @t0, [rsp + 40]
+            mov @t1, [rsp + 48]
+        elseif_arch x86_64
+            mov @t0, r8
+            mov @t1, r9
+        elseif_arch aarch64
+            mov @t0, x4
+            mov @t1, x5
+        end
         frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l3: u64, l4: u64, l6: u8[32], l7: u64, l9: u8[64], l10: u64, l11: u64, e0: u64, e1: u64), align 16
+            mem64[stack + frame.l4] = t0
+            t0 := t1
+            r_s3 := t0
             r_s4 := a0
             r_s1 := a1
             r_s2 := a2
             mem64[stack + frame.l3] = a3
-            mem64[stack + frame.l4] = a4
-            r_s3 := a5
+        // @loc transport.hydro:732
             t0 = 32
             t0 += 16
             if r_s2 <u t0 then
+        // @loc transport.hydro:733
             t0 = 0
             mem64[stack + frame.e0] = t0
             movi @t0, 18446744073709551614
@@ -2402,6 +3139,8 @@ mwr_ticket_open:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
+        // @loc transport.hydro:735
+        // @loc transport.hydro:736
             addr_stack @t0, frame.l6
             a0 := t0
             a1 := r_s1
@@ -2409,6 +3148,7 @@ mwr_ticket_open:
             invoke smem.copy
             t0 := r0
             mem64[stack + frame.l7] = t0
+        // @loc transport.hydro:737
             addr_stack @t0, frame.l6
             t0 = mem32[t0]
             movi @t1, 1414223693
@@ -2426,6 +3166,7 @@ mwr_ticket_open:
                 goto .L26
             end
             .L27:
+        // @loc transport.hydro:738
             t0 = 0
             mem64[stack + frame.e0] = t0
             movi @t0, 18446744073709551615
@@ -2433,13 +3174,16 @@ mwr_ticket_open:
             r0 = mem64[stack + frame.e0]
             goto .ret
             .L26:
+        // @loc transport.hydro:740
             addr_stack @t0, frame.l6
             t0 = mem16[t0 + 12]
             r_s0 := t0
+        // @loc transport.hydro:741
             t0 = 32
             t0 += r_s0
             t0 += 16
             if t0 ~= r_s2 then
+        // @loc transport.hydro:742
             t0 = 0
             mem64[stack + frame.e0] = t0
             movi @t0, 18446744073709551615
@@ -2447,8 +3191,10 @@ mwr_ticket_open:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
+        // @loc transport.hydro:744
             t0 = mem64[stack + frame.l4]
             if r_s0 >u t0 then
+        // @loc transport.hydro:745
             t0 = 0
             mem64[stack + frame.e0] = t0
             movi @t0, 18446744073709551613
@@ -2456,11 +3202,14 @@ mwr_ticket_open:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
+        // @loc transport.hydro:748
+        // @loc transport.hydro:749
             addr_stack @t0, frame.l9
             mem64[stack + frame.e0] = t0
             t0 := r_s4
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc transport.hydro:750
             addr_stack @t0, frame.l9
             t0 += 8
             mem64[stack + frame.e0] = t0
@@ -2472,18 +3221,21 @@ mwr_ticket_open:
             t0 += t1
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc transport.hydro:751
             addr_stack @t0, frame.l9
             t0 += 16
             mem64[stack + frame.e0] = t0
             t0 := r_s1
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc transport.hydro:752
             addr_stack @t0, frame.l9
             t0 += 24
             mem64[stack + frame.e0] = t0
             t0 = 32
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc transport.hydro:753
             addr_stack @t0, frame.l9
             t0 += 32
             mem64[stack + frame.e0] = t0
@@ -2491,18 +3243,21 @@ mwr_ticket_open:
             t0 += 32
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc transport.hydro:754
             addr_stack @t0, frame.l9
             t0 += 40
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l3]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc transport.hydro:755
             addr_stack @t0, frame.l9
             t0 += 48
             mem64[stack + frame.e0] = t0
             t0 := r_s0
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc transport.hydro:756
             addr_stack @t0, frame.l9
             t0 += 56
             mem64[stack + frame.e0] = t0
@@ -2511,15 +3266,18 @@ mwr_ticket_open:
             t0 += r_s0
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc transport.hydro:758
             addr_stack @t0, frame.l9
             a0 := t0
             invoke aead.open
             t0 := r0
             mem64[stack + frame.l10] = t0
+        // @loc transport.hydro:759
             t0 = mem64[stack + frame.l10]
             if t0 ~= 0 then
                 goto .L28
             end
+        // @loc transport.hydro:760
             t0 = 0
             mem64[stack + frame.e0] = t0
             movi @t0, 18446744073709551610
@@ -2527,8 +3285,10 @@ mwr_ticket_open:
             r0 = mem64[stack + frame.e0]
             goto .ret
             .L28:
+        // @loc transport.hydro:762
             t0 := r_s3
             if t0 ~= 0 then
+        // @loc transport.hydro:763
             t0 := r_s3
             a0 := t0
             addr_stack @t0, frame.l6
@@ -2538,6 +3298,7 @@ mwr_ticket_open:
             t0 := r0
             mem64[stack + frame.l11] = t0
             end
+        // @loc transport.hydro:765
             t0 := r_s0
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -2548,15 +3309,18 @@ mwr_ticket_open:
         ret
     end
 
+// @hydro-local mwr_session_ack_tx_rekey sess *MwrSession transport.hydro 770 1 0 0 8 7
+// @loc transport.hydro:770
 align 4
 mwr_session_ack_tx_rekey:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0
         frame save abi.s0, locals(e0: u64), align 16
             r_s0 := a0
+        // @loc transport.hydro:771
             t0 = 0
             mem8[r_s0 + 194] = t0
         .ret:
@@ -2564,28 +3328,39 @@ mwr_session_ack_tx_rekey:
         ret
     end
 
+// @hydro-local mwr_rekey_tx sess *MwrSession transport.hydro 774 1 0 0 8 7
+// @hydro-local mwr_rekey_tx now_ms u64 transport.hydro 774 1 1 0 8 7
+// @hydro-local mwr_rekey_tx is_c2s bool transport.hydro 782 1 2 0 1 6
+// @hydro-local mwr_rekey_tx next_k [32]u8 transport.hydro 783 0 0 0 32 2
+// @hydro-local mwr_rekey_tx _ *u8 transport.hydro 785 0 0 32 8 2
+// @loc transport.hydro:774
 align 4
 mwr_rekey_tx:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
         frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(l3: u8[32], l4: u64, e0: u64), align 16
             r_s0 := a0
             r_s1 := a1
+        // @loc transport.hydro:775
             t0 = mem8[r_s0 + 7]
             if t0 ~= 2 then
+        // @loc transport.hydro:776
             movi @t0, 18446744073709551607
             r0 := t0
             goto .ret
             end
+        // @loc transport.hydro:779
             t0 = mem8[r_s0 + 194]
             if t0 ~= 0 then
+        // @loc transport.hydro:780
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             end
+        // @loc transport.hydro:782
             t0 = mem8[r_s0 + 4]
             t1 = 0
             if t0 ~= t1 then
@@ -2594,6 +3369,8 @@ mwr_rekey_tx:
                 t0 = 0
             end
             r_s2 := t0
+        // @loc transport.hydro:783
+        // @loc transport.hydro:784
             t0 := r_s0
             t0 += 8
             mem64[stack + frame.e0] = t0
@@ -2609,6 +3386,7 @@ mwr_rekey_tx:
             t0 += t1
             a2 := t0
             invoke mwr_derive_rekey
+        // @loc transport.hydro:785
             t0 := r_s0
             t0 += 8
             mem64[stack + frame.e0] = t0
@@ -2626,6 +3404,7 @@ mwr_rekey_tx:
             invoke smem.copy
             t0 := r0
             mem64[stack + frame.l4] = t0
+        // @loc transport.hydro:786
             addr_stack @t0, frame.l3
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -2634,16 +3413,21 @@ mwr_rekey_tx:
             a0 := t0
             a1 = 32
             invoke smem.secure_zero
+        // @loc transport.hydro:787
             t0 = mem8[r_s0 + 5]
             t1 = 1
             t0 ~= t1
             mem8[r_s0 + 5] = t0
+        // @loc transport.hydro:788
             t0 = 1
             mem8[r_s0 + 194] = t0
+        // @loc transport.hydro:789
             t0 = 0
             mem64[r_s0 + 136] = t0
+        // @loc transport.hydro:790
             t0 := r_s1
             mem64[r_s0 + 128] = t0
+        // @loc transport.hydro:792
             t0 = 0
             r0 := t0
         .ret:
@@ -2651,16 +3435,20 @@ mwr_rekey_tx:
         ret
     end
 
+// @hydro-local mwr_scrub_expired_prev_key sess *MwrSession transport.hydro 795 1 0 0 8 7
+// @hydro-local mwr_scrub_expired_prev_key now_ms u64 transport.hydro 795 1 1 0 8 7
+// @loc transport.hydro:795
 align 4
 mwr_scrub_expired_prev_key:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1
         frame save abi.lr, abi.s0, abi.s1, locals(e0: u64), align 16
             r_s0 := a0
             r_s1 := a1
+        // @loc transport.hydro:796
             t0 = mem8[r_s0 + 193]
             if t0 == 0 then
                 goto .L29
@@ -2669,6 +3457,7 @@ mwr_scrub_expired_prev_key:
             if r_s1 <=u t0 then
                 goto .L29
             end
+        // @loc transport.hydro:797
             t0 := r_s0
             t0 += 72
             mem64[stack + frame.e0] = t0
@@ -2678,6 +3467,7 @@ mwr_scrub_expired_prev_key:
             a0 := t0
             a1 = 32
             invoke smem.secure_zero
+        // @loc transport.hydro:798
             t0 = 0
             mem8[r_s0 + 193] = t0
             .L29:
@@ -2686,15 +3476,18 @@ mwr_scrub_expired_prev_key:
         ret
     end
 
+// @hydro-local mwr_session_destroy sess *MwrSession transport.hydro 802 1 0 0 8 7
+// @loc transport.hydro:802
 align 4
 mwr_session_destroy:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0
         frame save abi.lr, abi.s0, align 16
             r_s0 := a0
+        // @loc transport.hydro:803
             t0 := r_s0
             a0 := t0
             a1 = 256
@@ -2704,29 +3497,54 @@ mwr_session_destroy:
         ret
     end
 
+// @hydro-local mwr_seal_packet sess *MwrSession transport.hydro 808 1 1 0 8 7
+// @hydro-local mwr_seal_packet io *MwrPacketIo transport.hydro 808 1 0 0 8 7
+// @hydro-local mwr_seal_packet pt_ptr const*u8 transport.hydro 825 0 0 0 8 2
+// @hydro-local mwr_seal_packet cipher_len usize transport.hydro 826 1 2 0 8 6
+// @hydro-local mwr_seal_packet used_scratch bool transport.hydro 827 1 3 0 1 6
+// @hydro-local mwr_seal_packet lcfg lz4.Lz4CompressConfig transport.hydro 838 0 0 8 40 2
+// @hydro-local mwr_seal_packet clen usize transport.hydro 844 0 0 48 8 2
+// @hydro-local mwr_seal_packet lok bool transport.hydro 844 0 0 56 1 2
+// @hydro-local mwr_seal_packet zlen usize transport.hydro 857 0 0 64 8 2
+// @hydro-local mwr_seal_packet zrc i64 transport.hydro 857 0 0 72 8 2
+// @hydro-local mwr_seal_packet wire_len usize transport.hydro 866 0 0 80 8 2
+// @hydro-local mwr_seal_packet rrc i32 transport.hydro 878 0 0 88 4 2
+// @hydro-local mwr_seal_packet nonce_val u64 transport.hydro 888 1 4 0 8 6
+// @hydro-local mwr_seal_packet hdr_flags u8 transport.hydro 889 0 0 96 1 2
+// @hydro-local mwr_seal_packet hdr MwrDataHdr transport.hydro 891 0 0 104 24 2
+// @hydro-local mwr_seal_packet _ *u8 transport.hydro 902 0 0 128 8 2
+// @hydro-local mwr_seal_packet nonce12 [12]u8 transport.hydro 904 0 0 136 12 2
+// @hydro-local mwr_seal_packet ap aead.AeadParams transport.hydro 907 0 0 152 64 2
+// @hydro-local mwr_seal_packet ok bool transport.hydro 917 0 0 216 1 2
+// @loc transport.hydro:808
 align 4
 mwr_seal_packet:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u64, l5: u8[40], l6: u64, l7: u64, l8: u64, l9: u64, l10: u64, l11: u64, l13: u64, l14: u8[24], l15: u64, l16: u8[16], l17: u8[64], l18: u64, e0: u64, e1: u64), align 16
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u64, l5: u8[40], l6: u64, l7: u64, l8: u64, l9: u64, l10: u64, l11: u64, l13: u64, l14: u8[24], l15: u64, l16: u8[16], l17: u8[64], l18: u64, e0: u64, e1: u64), outargs 48, align 16
             r_s1 := a0
             r_s0 := a1
+        // @loc transport.hydro:809
             t0 = mem8[r_s1 + 7]
             if t0 ~= 2 then
+        // @loc transport.hydro:810
             movi @t0, 18446744073709551607
             r0 := t0
             goto .ret
             end
+        // @loc transport.hydro:812
             t0 = mem64[r_s1 + 104]
             movi @t1, 18446744073709551614
             if t0 >u t1 then
+        // @loc transport.hydro:813
             movi @t0, 18446744073709551608
             r0 := t0
             goto .ret
             end
+        // @loc transport.hydro:815
             t0 = mem8[r_s0 + 56]
             if t0 <u 16 then
                 goto .L31
@@ -2736,38 +3554,51 @@ mwr_seal_packet:
                 goto .L30
             end
             .L31:
+        // @loc transport.hydro:816
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             .L30:
+        // @loc transport.hydro:818
             t0 = mem64[r_s0 + 8]
             t1 = 4096
             if t0 >u t1 then
+        // @loc transport.hydro:819
             movi @t0, 18446744073709551613
             r0 := t0
             goto .ret
             end
+        // @loc transport.hydro:821
             t0 = mem8[r_s0 + 57]
             if t0 >u 2 then
+        // @loc transport.hydro:822
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             end
+        // @loc transport.hydro:825
             t0 = mem64[r_s0]
             mem64[stack + frame.l2] = t0
+        // @loc transport.hydro:826
             t0 = mem64[r_s0 + 8]
             r_s2 := t0
+        // @loc transport.hydro:827
             r_s3 = 0
+        // @loc transport.hydro:829
             t0 = mem8[r_s0 + 57]
             if t0 == 0 then
+        // @loc transport.hydro:830
             if r_s2 >u 1160 then
+        // @loc transport.hydro:831
             movi @t0, 18446744073709551613
             r0 := t0
             goto .ret
             end
             else
+        // @loc transport.hydro:833
             t0 = mem8[r_s0 + 57]
             if t0 == 1 then
+        // @loc transport.hydro:834
             t0 = mem64[r_s0 + 32]
             if t0 == 0 then
                 goto .L33
@@ -2778,34 +3609,42 @@ mwr_seal_packet:
                 goto .L32
             end
             .L33:
+        // @loc transport.hydro:835
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             .L32:
+        // @loc transport.hydro:837
             r_s3 = 1
+        // @loc transport.hydro:838
+        // @loc transport.hydro:839
             addr_stack @t0, frame.l5
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s0]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc transport.hydro:840
             addr_stack @t0, frame.l5
             t0 += 8
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s0 + 8]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc transport.hydro:841
             addr_stack @t0, frame.l5
             t0 += 16
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s0 + 32]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc transport.hydro:842
             addr_stack @t0, frame.l5
             t0 += 24
             mem64[stack + frame.e0] = t0
             t0 = 1160
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc transport.hydro:843
             addr_stack @t0, frame.l5
             t0 += 32
             mem64[stack + frame.e0] = t0
@@ -2813,11 +3652,13 @@ mwr_seal_packet:
             t0 += 1168
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc transport.hydro:844
             addr_stack @t0, frame.l5
             a0 := t0
             invoke lz4.compress_cfg
             mem64[stack + frame.l6] = r0
             mem64[stack + frame.l7] = r1
+        // @loc transport.hydro:845
             t0 = mem64[stack + frame.l7]
             if t0 == 0 then
                 goto .L35
@@ -2827,18 +3668,23 @@ mwr_seal_packet:
                 goto .L34
             end
             .L35:
+        // @loc transport.hydro:846
             t0 = mem64[r_s0 + 32]
             a0 := t0
             a1 = 1168
             invoke smem.secure_zero
+        // @loc transport.hydro:847
             movi @t0, 18446744073709551609
             r0 := t0
             goto .ret
             .L34:
+        // @loc transport.hydro:849
             t0 = mem64[r_s0 + 32]
             mem64[stack + frame.l2] = t0
+        // @loc transport.hydro:850
             r_s2 = mem64[stack + frame.l6]
             else
+        // @loc transport.hydro:853
             t0 = mem64[r_s0 + 32]
             if t0 == 0 then
                 goto .L37
@@ -2849,11 +3695,14 @@ mwr_seal_packet:
                 goto .L36
             end
             .L37:
+        // @loc transport.hydro:854
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             .L36:
+        // @loc transport.hydro:856
             r_s3 = 1
+        // @loc transport.hydro:857
             t0 = mem64[r_s0]
             a0 := t0
             t0 = mem64[r_s0 + 8]
@@ -2863,10 +3712,17 @@ mwr_seal_packet:
             a3 = 1160
             t0 = mem64[r_s0 + 32]
             t0 += 1168
-            a4 := t0
+            if_abi win64_x64
+                mov [rsp + 32], @t0
+            elseif_arch x86_64
+                mov r8, @t0
+            elseif_arch aarch64
+                mov x4, @t0
+            end
             invoke zstd.compress
             mem64[stack + frame.l8] = r0
             mem64[stack + frame.l9] = r1
+        // @loc transport.hydro:858
             t0 = mem64[stack + frame.l9]
             if t0 ~= 0 then
                 goto .L39
@@ -2876,23 +3732,29 @@ mwr_seal_packet:
                 goto .L38
             end
             .L39:
+        // @loc transport.hydro:859
             t0 = mem64[r_s0 + 32]
             a0 := t0
             a1 = 1168
             invoke smem.secure_zero
+        // @loc transport.hydro:860
             movi @t0, 18446744073709551609
             r0 := t0
             goto .ret
             .L38:
+        // @loc transport.hydro:862
             t0 = mem64[r_s0 + 32]
             mem64[stack + frame.l2] = t0
+        // @loc transport.hydro:863
             r_s2 = mem64[stack + frame.l8]
             end
             end
+        // @loc transport.hydro:866
             t0 = 24
             t0 += r_s2
             t0 += 16
             mem64[stack + frame.l10] = t0
+        // @loc transport.hydro:867
             t0 = mem64[stack + frame.l10]
             if t0 >u 1200 then
                 goto .L41
@@ -2906,18 +3768,23 @@ mwr_seal_packet:
                 goto .L40
             end
             .L41:
+        // @loc transport.hydro:868
             if r_s3 ~= 0 then
+        // @loc transport.hydro:869
             t0 = mem64[r_s0 + 32]
             a0 := t0
             a1 = 1168
             invoke smem.secure_zero
             end
+        // @loc transport.hydro:871
             movi @t0, 18446744073709551613
             r0 := t0
             goto .ret
             .L40:
+        // @loc transport.hydro:876
             t0 = mem8[r_s1 + 194]
             if t0 == 0 then
+        // @loc transport.hydro:877
             t0 = mem64[r_s1 + 136]
             movi @t1, 1073741824
             if t0 >=u t1 then
@@ -2942,6 +3809,7 @@ mwr_seal_packet:
                 goto .L42
             end
             .L43:
+        // @loc transport.hydro:878
             a0 := r_s1
             t0 = mem64[r_s0 + 48]
             a1 := t0
@@ -2949,22 +3817,28 @@ mwr_seal_packet:
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l11] = t0
+        // @loc transport.hydro:879
             t0 = mem64[stack + frame.l11]
             if t0 ~= 0 then
+        // @loc transport.hydro:880
             if r_s3 ~= 0 then
+        // @loc transport.hydro:881
             t0 = mem64[r_s0 + 32]
             a0 := t0
             a1 = 1168
             invoke smem.secure_zero
             end
+        // @loc transport.hydro:883
             t0 = mem64[stack + frame.l11]
             r0 := t0
             goto .ret
             end
             .L42:
             end
+        // @loc transport.hydro:888
             t0 = mem64[r_s1 + 104]
             r_s4 := t0
+        // @loc transport.hydro:889
             t0 = mem8[r_s1 + 5]
             t1 = 1
             t0 &= t1
@@ -2985,41 +3859,49 @@ mwr_seal_packet:
             t0 = mem64[stack + frame.e0]
             t0 |= t1
             mem64[stack + frame.l13] = t0
+        // @loc transport.hydro:891
+        // @loc transport.hydro:892
             addr_stack @t0, frame.l14
             mem64[stack + frame.e0] = t0
             movi @t0, 827479885
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc transport.hydro:893
             addr_stack @t0, frame.l14
             t0 += 4
             mem64[stack + frame.e0] = t0
             t0 = 1
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
+        // @loc transport.hydro:894
             addr_stack @t0, frame.l14
             t0 += 5
             mem64[stack + frame.e0] = t0
             t0 = mem8[r_s0 + 56]
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
+        // @loc transport.hydro:895
             addr_stack @t0, frame.l14
             t0 += 6
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l13]
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
+        // @loc transport.hydro:896
             addr_stack @t0, frame.l14
             t0 += 7
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
+        // @loc transport.hydro:897
             addr_stack @t0, frame.l14
             t0 += 8
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s1]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
+        // @loc transport.hydro:898
             addr_stack @t0, frame.l14
             t0 += 12
             mem64[stack + frame.e0] = t0
@@ -3027,6 +3909,7 @@ mwr_seal_packet:
             t0 = zext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
+        // @loc transport.hydro:899
             addr_stack @t0, frame.l14
             t0 += 14
             mem64[stack + frame.e0] = t0
@@ -3034,12 +3917,14 @@ mwr_seal_packet:
             t0 = zext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
+        // @loc transport.hydro:900
             addr_stack @t0, frame.l14
             t0 += 16
             mem64[stack + frame.e0] = t0
             t0 := r_s4
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc transport.hydro:902
             t0 = mem64[r_s0 + 16]
             a0 := t0
             addr_stack @t0, frame.l14
@@ -3048,6 +3933,8 @@ mwr_seal_packet:
             invoke smem.copy
             t0 := r0
             mem64[stack + frame.l15] = t0
+        // @loc transport.hydro:904
+        // @loc transport.hydro:905
             addr_stack @t0, frame.l16
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -3056,6 +3943,8 @@ mwr_seal_packet:
             a0 := t0
             a1 := r_s4
             invoke mwr_make_nonce12
+        // @loc transport.hydro:907
+        // @loc transport.hydro:908
             addr_stack @t0, frame.l17
             mem64[stack + frame.e0] = t0
             t0 := r_s1
@@ -3066,6 +3955,7 @@ mwr_seal_packet:
             t0 += t1
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc transport.hydro:909
             addr_stack @t0, frame.l17
             t0 += 8
             mem64[stack + frame.e0] = t0
@@ -3076,24 +3966,28 @@ mwr_seal_packet:
             t0 += t1
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc transport.hydro:910
             addr_stack @t0, frame.l17
             t0 += 16
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s0 + 16]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc transport.hydro:911
             addr_stack @t0, frame.l17
             t0 += 24
             mem64[stack + frame.e0] = t0
             t0 = 24
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc transport.hydro:912
             addr_stack @t0, frame.l17
             t0 += 32
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l2]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc transport.hydro:913
             addr_stack @t0, frame.l17
             t0 += 40
             mem64[stack + frame.e0] = t0
@@ -3101,12 +3995,14 @@ mwr_seal_packet:
             t0 += 24
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc transport.hydro:914
             addr_stack @t0, frame.l17
             t0 += 48
             mem64[stack + frame.e0] = t0
             t0 := r_s2
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc transport.hydro:915
             addr_stack @t0, frame.l17
             t0 += 56
             mem64[stack + frame.e0] = t0
@@ -3115,36 +4011,46 @@ mwr_seal_packet:
             t0 += r_s2
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc transport.hydro:917
             addr_stack @t0, frame.l17
             a0 := t0
             invoke aead.seal
             t0 := r0
             mem64[stack + frame.l18] = t0
+        // @loc transport.hydro:918
             if r_s3 ~= 0 then
+        // @loc transport.hydro:919
             t0 = mem64[r_s0 + 32]
             a0 := t0
             a1 = 1168
             invoke smem.secure_zero
             end
+        // @loc transport.hydro:921
             t0 = mem64[stack + frame.l18]
             if t0 ~= 0 then
                 goto .L44
             end
+        // @loc transport.hydro:922
             movi @t0, 18446744073709551610
             r0 := t0
             goto .ret
             .L44:
+        // @loc transport.hydro:925
             t0 := r_s4
             t0 += 1
             mem64[r_s1 + 104] = t0
+        // @loc transport.hydro:926
             t0 = mem64[r_s1 + 136]
             t0 += 1
             mem64[r_s1 + 136] = t0
+        // @loc transport.hydro:927
             t0 = mem64[stack + frame.l10]
             t0:32 := t0:32
             mem32[r_s0 + 60] = t0
+        // @loc transport.hydro:928
             t0 := r_s4
             mem64[r_s0 + 64] = t0
+        // @loc transport.hydro:929
             t0 = 0
             r0 := t0
         .ret:
@@ -3152,26 +4058,50 @@ mwr_seal_packet:
         ret
     end
 
+// @hydro-local mwr_open_packet sess *MwrSession transport.hydro 932 1 1 0 8 7
+// @hydro-local mwr_open_packet io *MwrPacketIo transport.hydro 932 1 0 0 8 7
+// @hydro-local mwr_open_packet hdr MwrDataHdr transport.hydro 945 0 0 0 24 2
+// @hydro-local mwr_open_packet _ *u8 transport.hydro 946 0 0 24 8 2
+// @hydro-local mwr_open_packet codec u8 transport.hydro 956 1 3 0 1 6
+// @hydro-local mwr_open_packet clen usize transport.hydro 963 1 4 0 8 6
+// @hydro-local mwr_open_packet plen usize transport.hydro 964 1 2 0 8 6
+// @hydro-local mwr_open_packet dec_dst *u8 transport.hydro 976 0 0 32 8 2
+// @hydro-local mwr_open_packet nonce12 [12]u8 transport.hydro 999 0 0 40 12 2
+// @hydro-local mwr_open_packet ap aead.AeadParams transport.hydro 1002 0 0 56 64 2
+// @hydro-local mwr_open_packet hdr_phase u8 transport.hydro 1011 0 0 120 1 2
+// @hydro-local mwr_open_packet authed bool transport.hydro 1012 0 0 128 1 2
+// @hydro-local mwr_open_packet rx_is_c2s bool transport.hydro 1025 0 0 136 1 2
+// @hydro-local mwr_open_packet rx_next [32]u8 transport.hydro 1026 0 0 144 32 2
+// @hydro-local mwr_open_packet _p1 *u8 transport.hydro 1031 0 0 176 8 2
+// @hydro-local mwr_open_packet dlen usize transport.hydro 1059 0 0 184 8 2
+// @hydro-local mwr_open_packet dok bool transport.hydro 1059 0 0 192 1 2
+// @hydro-local mwr_open_packet zlen usize transport.hydro 1066 0 0 200 8 2
+// @hydro-local mwr_open_packet zrc i64 transport.hydro 1066 0 0 208 8 2
+// @loc transport.hydro:932
 align 4
 mwr_open_packet:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u8[24], l3: u64, l7: u64, l8: u8[16], l9: u8[64], l10: u64, l11: u64, l12: u64, l13: u8[32], l14: u64, l15: u64, l16: u64, l17: u64, l18: u64, e0: u64, e1: u64), align 16
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u8[24], l3: u64, l7: u64, l8: u8[16], l9: u8[64], l10: u64, l11: u64, l12: u64, l13: u8[32], l14: u64, l15: u64, l16: u64, l17: u64, l18: u64, e0: u64, e1: u64), outargs 48, align 16
             r_s1 := a0
             r_s0 := a1
+        // @loc transport.hydro:933
             t0 = mem8[r_s1 + 7]
             if t0 ~= 2 then
+        // @loc transport.hydro:934
             movi @t0, 18446744073709551607
             r0 := t0
             goto .ret
             end
+        // @loc transport.hydro:936
             a0 := r_s1
             t0 = mem64[r_s0 + 48]
             a1 := t0
             invoke mwr_scrub_expired_prev_key
+        // @loc transport.hydro:938
             t0 = mem64[r_s0 + 8]
             mem64[stack + frame.e0] = t0
             t0 = 24
@@ -3179,16 +4109,21 @@ mwr_open_packet:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 <u t1 then
+        // @loc transport.hydro:939
             movi @t0, 18446744073709551614
             r0 := t0
             goto .ret
             end
+        // @loc transport.hydro:941
             t0 = mem64[r_s0 + 8]
             if t0 >u 1200 then
+        // @loc transport.hydro:942
             movi @t0, 18446744073709551613
             r0 := t0
             goto .ret
             end
+        // @loc transport.hydro:945
+        // @loc transport.hydro:946
             addr_stack @t0, frame.l2
             a0 := t0
             t0 = mem64[r_s0]
@@ -3197,6 +4132,7 @@ mwr_open_packet:
             invoke smem.copy
             t0 := r0
             mem64[stack + frame.l3] = t0
+        // @loc transport.hydro:947
             addr_stack @t0, frame.l2
             t0 = mem32[t0]
             movi @t1, 827479885
@@ -3214,10 +4150,12 @@ mwr_open_packet:
                 goto .L45
             end
             .L46:
+        // @loc transport.hydro:948
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             .L45:
+        // @loc transport.hydro:950
             addr_stack @t0, frame.l2
             t0 = mem8[t0 + 5]
             if t0 <u 16 then
@@ -3229,10 +4167,12 @@ mwr_open_packet:
                 goto .L47
             end
             .L48:
+        // @loc transport.hydro:951
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             .L47:
+        // @loc transport.hydro:953
             addr_stack @t0, frame.l2
             t0 = mem8[t0 + 6]
             mem64[stack + frame.e0] = t0
@@ -3243,21 +4183,26 @@ mwr_open_packet:
             t0 = mem64[stack + frame.e0]
             t0 &= t1
             if t0 ~= 0 then
+        // @loc transport.hydro:954
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             end
+        // @loc transport.hydro:956
             addr_stack @t0, frame.l2
             t0 = mem8[t0 + 6]
             t1 = 6
             t0 &= t1
             t0 >>= 1
             r_s3 := t0
+        // @loc transport.hydro:957
             if r_s3 >u 2 then
+        // @loc transport.hydro:958
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             end
+        // @loc transport.hydro:960
             addr_stack @t0, frame.l2
             t0 = mem32[t0 + 8]
             mem64[stack + frame.e0] = t0
@@ -3265,16 +4210,20 @@ mwr_open_packet:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 ~= t1 then
+        // @loc transport.hydro:961
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             end
+        // @loc transport.hydro:963
             addr_stack @t0, frame.l2
             t0 = mem16[t0 + 14]
             r_s4 := t0
+        // @loc transport.hydro:964
             addr_stack @t0, frame.l2
             t0 = mem16[t0 + 12]
             r_s2 := t0
+        // @loc transport.hydro:965
             if r_s4 >u 1160 then
                 goto .L50
             end
@@ -3283,10 +4232,12 @@ mwr_open_packet:
                 goto .L49
             end
             .L50:
+        // @loc transport.hydro:966
             movi @t0, 18446744073709551613
             r0 := t0
             goto .ret
             .L49:
+        // @loc transport.hydro:968
             t0 = 24
             t0 += r_s4
             t0 += 16
@@ -3295,26 +4246,35 @@ mwr_open_packet:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 ~= t1 then
+        // @loc transport.hydro:969
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             end
+        // @loc transport.hydro:971
             t0 = mem64[r_s0 + 24]
             if r_s2 >u t0 then
+        // @loc transport.hydro:972
             movi @t0, 18446744073709551613
             r0 := t0
             goto .ret
             end
+        // @loc transport.hydro:976
             t0 = mem64[r_s0 + 16]
             mem64[stack + frame.l7] = t0
+        // @loc transport.hydro:977
             if r_s3 == 0 then
+        // @loc transport.hydro:978
             if r_s2 ~= r_s4 then
+        // @loc transport.hydro:979
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             end
             else
+        // @loc transport.hydro:981
             if r_s3 == 1 then
+        // @loc transport.hydro:982
             t0 = mem64[r_s0 + 32]
             if t0 == 0 then
                 goto .L52
@@ -3324,13 +4284,16 @@ mwr_open_packet:
                 goto .L51
             end
             .L52:
+        // @loc transport.hydro:983
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             .L51:
+        // @loc transport.hydro:985
             t0 = mem64[r_s0 + 32]
             mem64[stack + frame.l7] = t0
             else
+        // @loc transport.hydro:988
             t0 = mem64[r_s0 + 32]
             if t0 == 0 then
                 goto .L54
@@ -3341,14 +4304,17 @@ mwr_open_packet:
                 goto .L53
             end
             .L54:
+        // @loc transport.hydro:989
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             .L53:
+        // @loc transport.hydro:991
             t0 = mem64[r_s0 + 32]
             mem64[stack + frame.l7] = t0
             end
             end
+        // @loc transport.hydro:995
             t0 := r_s1
             t0 += 152
             a0 := t0
@@ -3368,10 +4334,13 @@ mwr_open_packet:
             if t0 ~= 0 then
                 goto .L55
             end
+        // @loc transport.hydro:996
             movi @t0, 18446744073709551611
             r0 := t0
             goto .ret
             .L55:
+        // @loc transport.hydro:999
+        // @loc transport.hydro:1000
             addr_stack @t0, frame.l8
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -3382,6 +4351,8 @@ mwr_open_packet:
             t0 = mem64[t0 + 16]
             a1 := t0
             invoke mwr_make_nonce12
+        // @loc transport.hydro:1002
+        // @loc transport.hydro:1003
             addr_stack @t0, frame.l9
             t0 += 8
             mem64[stack + frame.e0] = t0
@@ -3392,18 +4363,21 @@ mwr_open_packet:
             t0 += t1
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc transport.hydro:1004
             addr_stack @t0, frame.l9
             t0 += 16
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s0]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc transport.hydro:1005
             addr_stack @t0, frame.l9
             t0 += 24
             mem64[stack + frame.e0] = t0
             t0 = 24
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc transport.hydro:1006
             addr_stack @t0, frame.l9
             t0 += 32
             mem64[stack + frame.e0] = t0
@@ -3411,18 +4385,21 @@ mwr_open_packet:
             t0 += 24
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc transport.hydro:1007
             addr_stack @t0, frame.l9
             t0 += 40
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l7]
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc transport.hydro:1008
             addr_stack @t0, frame.l9
             t0 += 48
             mem64[stack + frame.e0] = t0
             t0 := r_s4
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc transport.hydro:1009
             addr_stack @t0, frame.l9
             t0 += 56
             mem64[stack + frame.e0] = t0
@@ -3431,19 +4408,23 @@ mwr_open_packet:
             t0 += r_s4
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc transport.hydro:1011
             addr_stack @t0, frame.l2
             t0 = mem8[t0 + 6]
             t1 = 1
             t0 &= t1
             mem64[stack + frame.l10] = t0
+        // @loc transport.hydro:1012
             t0 = 0
             mem64[stack + frame.l11] = t0
+        // @loc transport.hydro:1014
             t0 = mem64[stack + frame.l10]
             mem64[stack + frame.e0] = t0
             t0 = mem8[r_s1 + 6]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
+        // @loc transport.hydro:1015
             addr_stack @t0, frame.l9
             mem64[stack + frame.e0] = t0
             t0 := r_s1
@@ -3454,12 +4435,14 @@ mwr_open_packet:
             t0 += t1
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc transport.hydro:1016
             addr_stack @t0, frame.l9
             a0 := t0
             invoke aead.open
             t0 := r0
             mem64[stack + frame.l11] = t0
             else
+        // @loc transport.hydro:1019
             t0 = mem8[r_s1 + 193]
             if t0 == 0 then
                 goto .L56
@@ -3481,6 +4464,7 @@ mwr_open_packet:
             if t0 >u t1 then
                 goto .L56
             end
+        // @loc transport.hydro:1020
             addr_stack @t0, frame.l9
             mem64[stack + frame.e0] = t0
             t0 := r_s1
@@ -3491,12 +4475,14 @@ mwr_open_packet:
             t0 += t1
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc transport.hydro:1021
             addr_stack @t0, frame.l9
             a0 := t0
             invoke aead.open
             t0 := r0
             mem64[stack + frame.l11] = t0
             .L56:
+        // @loc transport.hydro:1024
             t0 = mem64[stack + frame.l11]
             if t0 ~= 0 then
                 goto .L57
@@ -3515,6 +4501,7 @@ mwr_open_packet:
                 goto .L57
             end
             .L58:
+        // @loc transport.hydro:1025
             t0 = mem8[r_s1 + 4]
             t1 = 0
             if t0 == t1 then
@@ -3523,6 +4510,8 @@ mwr_open_packet:
                 t0 = 0
             end
             mem64[stack + frame.l12] = t0
+        // @loc transport.hydro:1026
+        // @loc transport.hydro:1027
             t0 := r_s1
             t0 += 40
             mem64[stack + frame.e0] = t0
@@ -3538,6 +4527,7 @@ mwr_open_packet:
             t0 += t1
             a2 := t0
             invoke mwr_derive_rekey
+        // @loc transport.hydro:1028
             addr_stack @t0, frame.l9
             mem64[stack + frame.e0] = t0
             addr_stack @t0, frame.l13
@@ -3547,13 +4537,16 @@ mwr_open_packet:
             t0 += t1
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc transport.hydro:1029
             addr_stack @t0, frame.l9
             a0 := t0
             invoke aead.open
             t0 := r0
             mem64[stack + frame.l11] = t0
+        // @loc transport.hydro:1030
             t0 = mem64[stack + frame.l11]
             if t0 ~= 0 then
+        // @loc transport.hydro:1031
             t0 := r_s1
             t0 += 72
             mem64[stack + frame.e0] = t0
@@ -3572,6 +4565,7 @@ mwr_open_packet:
             invoke smem.copy
             t0 := r0
             mem64[stack + frame.l14] = t0
+        // @loc transport.hydro:1032
             t0 := r_s1
             t0 += 40
             mem64[stack + frame.e0] = t0
@@ -3589,18 +4583,23 @@ mwr_open_packet:
             invoke smem.copy
             t0 := r0
             mem64[stack + frame.l14] = t0
+        // @loc transport.hydro:1033
             t0 = mem64[stack + frame.l10]
             mem8[r_s1 + 6] = t0
+        // @loc transport.hydro:1034
             addr_stack @t0, frame.l2
             t0 = mem64[t0 + 16]
             mem64[r_s1 + 112] = t0
+        // @loc transport.hydro:1035
             t0 = mem64[r_s0 + 48]
             t1 = 5000
             t0 += t1
             mem64[r_s1 + 120] = t0
+        // @loc transport.hydro:1036
             t0 = 1
             mem8[r_s1 + 193] = t0
             end
+        // @loc transport.hydro:1038
             addr_stack @t0, frame.l13
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -3611,20 +4610,25 @@ mwr_open_packet:
             invoke smem.secure_zero
             .L57:
             end
+        // @loc transport.hydro:1042
             t0 = mem64[stack + frame.l11]
             if t0 ~= 0 then
                 goto .L59
             end
+        // @loc transport.hydro:1043
             if r_s3 ~= 0 then
+        // @loc transport.hydro:1044
             t0 = mem64[r_s0 + 32]
             a0 := t0
             a1 = 1168
             invoke smem.secure_zero
             end
+        // @loc transport.hydro:1046
             movi @t0, 18446744073709551610
             r0 := t0
             goto .ret
             .L59:
+        // @loc transport.hydro:1050
             t0 := r_s1
             t0 += 152
             a0 := t0
@@ -3640,17 +4644,23 @@ mwr_open_packet:
             t0 = mem64[t0 + 16]
             a2 := t0
             invoke mwr_replay_commit
+        // @loc transport.hydro:1051
             t0 = 1
             mem8[r_s1 + 192] = t0
+        // @loc transport.hydro:1052
             t0 = mem64[r_s0 + 48]
             mem64[r_s1 + 144] = t0
+        // @loc transport.hydro:1053
             addr_stack @t0, frame.l2
             t0 = mem8[t0 + 5]
             if t0 == 18 then
+        // @loc transport.hydro:1054
             t0 = 0
             mem8[r_s1 + 194] = t0
             end
+        // @loc transport.hydro:1058
             if r_s3 == 1 then
+        // @loc transport.hydro:1059
             t0 = mem64[stack + frame.l7]
             a0 := t0
             a1 := r_s4
@@ -3660,10 +4670,12 @@ mwr_open_packet:
             invoke lz4.decompress
             mem64[stack + frame.l15] = r0
             mem64[stack + frame.l16] = r1
+        // @loc transport.hydro:1060
             t0 = mem64[r_s0 + 32]
             a0 := t0
             a1 = 1168
             invoke smem.secure_zero
+        // @loc transport.hydro:1061
             t0 = mem64[stack + frame.l16]
             if t0 == 0 then
                 goto .L61
@@ -3673,16 +4685,20 @@ mwr_open_packet:
                 goto .L60
             end
             .L61:
+        // @loc transport.hydro:1062
             t0 = mem64[r_s0 + 16]
             a0 := t0
             a1 := r_s2
             invoke smem.secure_zero
+        // @loc transport.hydro:1063
             movi @t0, 18446744073709551609
             r0 := t0
             goto .ret
             .L60:
             else
+        // @loc transport.hydro:1065
             if r_s3 == 2 then
+        // @loc transport.hydro:1066
             t0 = mem64[stack + frame.l7]
             a0 := t0
             a1 := r_s4
@@ -3691,14 +4707,22 @@ mwr_open_packet:
             a3 := r_s2
             t0 = mem64[r_s0 + 32]
             t0 += 1168
-            a4 := t0
+            if_abi win64_x64
+                mov [rsp + 32], @t0
+            elseif_arch x86_64
+                mov r8, @t0
+            elseif_arch aarch64
+                mov x4, @t0
+            end
             invoke zstd.decompress
             mem64[stack + frame.l17] = r0
             mem64[stack + frame.l18] = r1
+        // @loc transport.hydro:1067
             t0 = mem64[r_s0 + 32]
             a0 := t0
             a1 = 1168
             invoke smem.secure_zero
+        // @loc transport.hydro:1068
             t0 = mem64[stack + frame.l18]
             if t0 ~= 0 then
                 goto .L63
@@ -3708,30 +4732,38 @@ mwr_open_packet:
                 goto .L62
             end
             .L63:
+        // @loc transport.hydro:1069
             t0 = mem64[r_s0 + 16]
             a0 := t0
             a1 := r_s2
             invoke smem.secure_zero
+        // @loc transport.hydro:1070
             movi @t0, 18446744073709551609
             r0 := t0
             goto .ret
             .L62:
             end
             end
+        // @loc transport.hydro:1074
             addr_stack @t0, frame.l2
             t0 = mem8[t0 + 5]
             mem8[r_s0 + 56] = t0
+        // @loc transport.hydro:1075
             t0 := r_s3
             mem8[r_s0 + 57] = t0
+        // @loc transport.hydro:1076
             addr_stack @t0, frame.l2
             t0 = mem8[t0 + 6]
             mem8[r_s0 + 58] = t0
+        // @loc transport.hydro:1077
             t0 := r_s2
             t0:32 := t0:32
             mem32[r_s0 + 60] = t0
+        // @loc transport.hydro:1078
             addr_stack @t0, frame.l2
             t0 = mem64[t0 + 16]
             mem64[r_s0 + 64] = t0
+        // @loc transport.hydro:1079
             t0 = 0
             r0 := t0
         .ret:
@@ -3745,12 +4777,12 @@ end
 // @hydro-tool ver=0.1.0 commit=dev blake3=5abb370a78a4aa33746612c852d2134ac341ed4f0044608e4f542262660ee4b0 target=portable
 // @hydro-input kind=asm path=std/compress/lz4.asm ver=1.0.0 blake3=a53fade1cd8616be51b51c6ebafe0648fee1efe5c06cfdb7648f856ea47544a4
 // @hydro-input kind=asm path=std/compress/zstd.asm ver=1.0.0 blake3=6c3c1a018f5444943c9ed0e3e17e23e1da1fcb1cf7a7ea595dad00fd58edefc7
-// @hydro-input kind=asm path=std/crypto/blake3.asm ver=1.0.0 blake3=2754ee386c81f40456c72aa3aa016f14e74f662803c29ea4f205c6366d6c0f4e
-// @hydro-input kind=asm path=std/crypto/chacha20_poly1305.asm ver=1.0.0 blake3=d511885932369f649cd0013cc4253471544e770cc1de747747add19d6c3cf2e4
-// @hydro-input kind=asm path=std/crypto/fe25519.asm ver=1.0.0 blake3=f1f871f5c4a609040f98739b8d64c108a8e97da0af570a47dfa4e63c12985234
-// @hydro-input kind=asm path=std/crypto/noise.asm ver=1.0.0 blake3=25eb24fede3683206d90aa2a5cf3114b07907a7e80485e2efbb349fa966fd4ca
-// @hydro-input kind=asm path=std/crypto/sha256.asm ver=1.0.0 blake3=300c13ecda10dee23a25e3f315a20b2449589c555d534e8cb556a7e675cfa93b
-// @hydro-input kind=asm path=std/crypto/x25519.asm ver=1.0.0 blake3=05732cdcd027479dc99c06d96979e84d71859774618574a55643a4c78f04db72
+// @hydro-input kind=asm path=std/crypto/blake3.asm ver=1.0.0 blake3=0936229834634012cfe0949e97e3976a03e6e1ef99e77540fecd0c17f1b2cd22
+// @hydro-input kind=asm path=std/crypto/chacha20_poly1305.asm ver=1.0.0 blake3=515375f0d0d78fd95996944bc4244294e7ad106f6a57c47e160fb68925a4e19a
+// @hydro-input kind=asm path=std/crypto/fe25519.asm ver=1.0.0 blake3=b642e3131dad5d731bf7352f37d087b6a3c6a66d6865006f0a9c287d3f03ab8e
+// @hydro-input kind=asm path=std/crypto/noise.asm ver=1.0.0 blake3=1c32b638125c600e0203055c4a2e3d88256403ac1a718e2b6c10aadc9b583272
+// @hydro-input kind=asm path=std/crypto/sha256.asm ver=1.0.0 blake3=211ac8ebb9ff1f2524b28f859dd51f2d34f477c8dc05dfa68db90a7e2e1b56df
+// @hydro-input kind=asm path=std/crypto/x25519.asm ver=1.0.0 blake3=9ef592ab9c35aa741d82fc019183993bb20631e30b5f052a8150cfe8b45d1790
 // @hydro-input kind=asm path=std/mem.asm ver=1.0.0 blake3=fd1f6813a4ebc53f61a3d3b344443c6f9a4699fafd712cd1757ffbb641b735e3
-// @hydro-input kind=hydro path=transport.hydro ver=1.0.0 blake3=e2a276a83a63f2b92a1166b2d42d5dd5e9af20a80549b0cc989c9c7b4e70d326
+// @hydro-input kind=hydro path=transport.hydro ver=1.0.0 blake3=6482a0d4b31fccecbd6f8eb8be1b66b471f2c6274169165a61d83eb56d4d9e6d
 // @hydro-provenance-end

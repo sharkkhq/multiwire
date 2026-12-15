@@ -164,136 +164,221 @@ assert MwrFragReasm._pad2 == 40
 assert MwrFragReasm.bitmap == 48
 
 // hydro: function mwr_seq_lt(a: u16, b: u16): bool
+if_abi win64_x64
+    contract mwr_seq_lt
+        inputs    abi.arg0, abi.arg1
+        outputs   abi.ret0
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract mwr_seq_lt
     inputs    abi.arg0, abi.arg1
     outputs   abi.ret0
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
 end
+end
 // hydro: function mwr_unrel_seq_accept(highest: *u16, has_rx: *u8, seq: u16): bool
+if_abi win64_x64
+    contract mwr_unrel_seq_accept
+        inputs    abi.arg0, abi.arg1, abi.arg2
+        outputs   abi.ret0
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract mwr_unrel_seq_accept
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   abi.ret0
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
 end
+end
 // hydro: function mwr_batch_begin(bw: *MwrBatchWriter, buf: *u8, cap: usize, hdr: *const MwrBatchHdr): i32
 contract mwr_batch_begin
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
     outputs   abi.ret0
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
+    clobbers  abi.volatile_gp, flags
     stack_net 0
 end
 // hydro: function mwr_batch_add_frame(bw: *MwrBatchWriter, hdr: *const MwrChannelFrameHdr, body: *const u8): i32
 contract mwr_batch_add_frame
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   abi.ret0
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
+    clobbers  abi.volatile_gp, flags
     stack_net 0
 end
 // hydro: function mwr_batch_add_frag_frame(bw: *MwrBatchWriter, hdr: *const MwrChannelFrameHdr, fpre: *const MwrFragPrefix, frag_data: *const u8, frag_len: u16): i32
+if_abi win64_x64
+    contract mwr_batch_add_frag_frame
+        inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+        outputs   abi.ret0
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract mwr_batch_add_frag_frame
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
     outputs   abi.ret0
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
+    clobbers  abi.volatile_gp, flags
     stack_net 0
+end
 end
 // hydro: function mwr_batch_add_ack_block(bw: *MwrBatchWriter, blk: *const MwrChannelAckBlock): i32
 contract mwr_batch_add_ack_block
     inputs    abi.arg0, abi.arg1
     outputs   abi.ret0
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
+    clobbers  abi.volatile_gp, flags
     stack_net 0
 end
 // hydro: function mwr_batch_finish(bw: *MwrBatchWriter): usize
+if_abi win64_x64
+    contract mwr_batch_finish
+        inputs    abi.arg0
+        outputs   abi.ret0
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract mwr_batch_finish
     inputs    abi.arg0
     outputs   abi.ret0
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
 end
+end
 // hydro: function mwr_batch_open(br: *MwrBatchReader, buf: *const u8, len: usize, out_hdr: *MwrBatchHdr): i32
 contract mwr_batch_open
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
     outputs   abi.ret0
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
+    clobbers  abi.volatile_gp, flags
     stack_net 0
 end
 // hydro: function mwr_batch_next_frame(br: *MwrBatchReader, out_hdr: *MwrChannelFrameHdr, out_body_ptr: *u64): i32
 contract mwr_batch_next_frame
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   abi.ret0
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
+    clobbers  abi.volatile_gp, flags
     stack_net 0
 end
 // hydro: function mwr_batch_next_ack_block(br: *MwrBatchReader, out_blk: *MwrChannelAckBlock): i32
 contract mwr_batch_next_ack_block
     inputs    abi.arg0, abi.arg1
     outputs   abi.ret0
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
+    clobbers  abi.volatile_gp, flags
     stack_net 0
 end
 // hydro: function mwr_sack_init(w: *MwrSackWindow)
+if_abi win64_x64
+    contract mwr_sack_init
+        inputs    abi.arg0
+        outputs   none
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract mwr_sack_init
     inputs    abi.arg0
     outputs   none
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
 end
+end
 // hydro: function mwr_sack_on_rx(w: *MwrSackWindow, seq: u16): i32
+if_abi win64_x64
+    contract mwr_sack_on_rx
+        inputs    abi.arg0, abi.arg1
+        outputs   abi.ret0
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract mwr_sack_on_rx
     inputs    abi.arg0, abi.arg1
     outputs   abi.ret0
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
 end
+end
 // hydro: function mwr_sack_make_block(w: *const MwrSackWindow, channel_id: u8, out_blk: *MwrChannelAckBlock)
+if_abi win64_x64
+    contract mwr_sack_make_block
+        inputs    abi.arg0, abi.arg1, abi.arg2
+        outputs   none
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract mwr_sack_make_block
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   none
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
 end
+end
 // hydro: function mwr_sack_find_missing(blk: *const MwrChannelAckBlock, tx_una_seq: u16, tx_highest_seq: u16, out_seqs: *u16, max_out: usize): usize
+if_abi win64_x64
+    contract mwr_sack_find_missing
+        inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+        outputs   abi.ret0
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract mwr_sack_find_missing
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
     outputs   abi.ret0
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
 end
+end
 // hydro: function mwr_frag_calc_count(total_bytes: usize, max_chunk: usize): u16
+if_abi win64_x64
+    contract mwr_frag_calc_count
+        inputs    abi.arg0, abi.arg1
+        outputs   abi.ret0
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract mwr_frag_calc_count
     inputs    abi.arg0, abi.arg1
     outputs   abi.ret0
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
 end
+end
 // hydro: function mwr_frag_reasm_init(r: *MwrFragReasm, data_buf: *u8, data_cap: usize)
 contract mwr_frag_reasm_init
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   none
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
+    clobbers  abi.volatile_gp, flags
     stack_net 0
 end
 // hydro: function mwr_frag_reasm_reset(r: *MwrFragReasm)
 contract mwr_frag_reasm_reset
     inputs    abi.arg0
     outputs   none
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
+    clobbers  abi.volatile_gp, flags
     stack_net 0
 end
 // hydro: function mwr_frag_reasm_feed(r: *MwrFragReasm, fhdr: *const MwrChannelFrameHdr, body: *const u8): i32
 contract mwr_frag_reasm_feed
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   abi.ret0
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
+    clobbers  abi.volatile_gp, flags
     stack_net 0
 end
 region text
+// @hydro-local mwr_seq_lt a u16 channels.hydro 157 1 0 0 2 7
+// @hydro-local mwr_seq_lt b u16 channels.hydro 157 1 1 0 2 7
+// @hydro-local mwr_seq_lt diff i16 channels.hydro 158 1 2 0 2 6
+// @loc channels.hydro:157
 align 4
 mwr_seq_lt:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
@@ -302,11 +387,13 @@ mwr_seq_lt:
             r_s0 = zext16(r_s0)
             r_s1 := a1
             r_s1 = zext16(r_s1)
+        // @loc channels.hydro:158
             t0 := r_s0
             t0 -= r_s1
             t0 = zext16(t0)
             t0 = sext16(t0)
             r_s2 := t0
+        // @loc channels.hydro:159
             t0 := r_s2
             t1 = 0
             if t0 <s t1 then
@@ -320,10 +407,14 @@ mwr_seq_lt:
         ret
     end
 
+// @hydro-local mwr_unrel_seq_accept highest *u16 channels.hydro 162 1 0 0 8 7
+// @hydro-local mwr_unrel_seq_accept has_rx *u8 channels.hydro 162 1 2 0 8 7
+// @hydro-local mwr_unrel_seq_accept seq u16 channels.hydro 162 1 1 0 2 7
+// @loc channels.hydro:162
 align 4
 mwr_unrel_seq_accept:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
@@ -332,16 +423,21 @@ mwr_unrel_seq_accept:
             r_s2 := a1
             r_s1 := a2
             r_s1 = zext16(r_s1)
+        // @loc channels.hydro:163
             t0 = mem8[r_s2]
             if t0 == 0 then
+        // @loc channels.hydro:164
             t0 := r_s1
             mem16[r_s0] = t0
+        // @loc channels.hydro:165
             t0 = 1
             mem8[r_s2] = t0
+        // @loc channels.hydro:166
             t0 = 1
             r0 := t0
             goto .ret
             end
+        // @loc channels.hydro:168
             a0 := r_s1
             t0 = mem16[r_s0]
             a1 := t0
@@ -355,12 +451,15 @@ mwr_unrel_seq_accept:
                 goto .L0
             end
             .L1:
+        // @loc channels.hydro:169
             t0 = 0
             r0 := t0
             goto .ret
             .L0:
+        // @loc channels.hydro:171
             t0 := r_s1
             mem16[r_s0] = t0
+        // @loc channels.hydro:172
             t0 = 1
             r0 := t0
         .ret:
@@ -368,10 +467,16 @@ mwr_unrel_seq_accept:
         ret
     end
 
+// @hydro-local mwr_batch_begin bw *MwrBatchWriter channels.hydro 177 1 0 0 8 7
+// @hydro-local mwr_batch_begin buf *u8 channels.hydro 177 1 2 0 8 7
+// @hydro-local mwr_batch_begin cap usize channels.hydro 177 1 3 0 8 7
+// @hydro-local mwr_batch_begin hdr const*MwrBatchHdr channels.hydro 177 1 1 0 8 7
+// @hydro-local mwr_batch_begin _ *u8 channels.hydro 184 0 0 0 8 2
+// @loc channels.hydro:177
 align 4
 mwr_batch_begin:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
@@ -380,11 +485,14 @@ mwr_batch_begin:
             r_s2 := a1
             r_s3 := a2
             r_s1 := a3
+        // @loc channels.hydro:178
             if r_s3 <u 16 then
+        // @loc channels.hydro:179
             movi @t0, 18446744073709551614
             r0 := t0
             goto .ret
             end
+        // @loc channels.hydro:181
             t0 = mem8[r_s1 + 13]
             mem64[stack + frame.e0] = t0
             t0 = 255
@@ -394,10 +502,12 @@ mwr_batch_begin:
             t0 = mem64[stack + frame.e0]
             t0 &= t1
             if t0 ~= 0 then
+        // @loc channels.hydro:182
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             end
+        // @loc channels.hydro:184
             a0 := r_s2
             t0 := r_s1
             a1 := t0
@@ -405,18 +515,25 @@ mwr_batch_begin:
             invoke smem.copy
             t0 := r0
             mem64[stack + frame.l4] = t0
+        // @loc channels.hydro:185
             t0 := r_s2
             mem64[r_s0] = t0
+        // @loc channels.hydro:186
             t0 := r_s3
             mem64[r_s0 + 8] = t0
+        // @loc channels.hydro:187
             t0 = 16
             mem64[r_s0 + 16] = t0
+        // @loc channels.hydro:188
             t0 = 0
             mem8[r_s0 + 24] = t0
+        // @loc channels.hydro:189
             t0 = mem8[r_s1 + 13]
             mem8[r_s0 + 25] = t0
+        // @loc channels.hydro:190
             t0 = 0
             mem8[r_s0 + 26] = t0
+        // @loc channels.hydro:191
             t0 = 0
             r0 := t0
         .ret:
@@ -424,10 +541,17 @@ mwr_batch_begin:
         ret
     end
 
+// @hydro-local mwr_batch_add_frame bw *MwrBatchWriter channels.hydro 194 1 0 0 8 7
+// @hydro-local mwr_batch_add_frame hdr const*MwrChannelFrameHdr channels.hydro 194 1 1 0 8 7
+// @hydro-local mwr_batch_add_frame body const*u8 channels.hydro 194 1 2 0 8 7
+// @hydro-local mwr_batch_add_frame need usize channels.hydro 216 1 3 0 8 6
+// @hydro-local mwr_batch_add_frame _ *u8 channels.hydro 220 0 0 0 8 2
+// @hydro-local mwr_batch_add_frame _ *u8 channels.hydro 223 0 0 8 8 2
+// @loc channels.hydro:194
 align 4
 mwr_batch_add_frame:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
@@ -435,6 +559,7 @@ mwr_batch_add_frame:
             r_s0 := a0
             r_s1 := a1
             r_s2 := a2
+        // @loc channels.hydro:195
             t0 = mem8[r_s0 + 26]
             if t0 ~= 0 then
                 goto .L3
@@ -446,16 +571,20 @@ mwr_batch_add_frame:
                 goto .L2
             end
             .L3:
+        // @loc channels.hydro:196
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             .L2:
+        // @loc channels.hydro:198
             t0 = mem8[r_s1]
             if t0 >=u 6 then
+        // @loc channels.hydro:199
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             end
+        // @loc channels.hydro:201
             t0 = mem8[r_s1 + 1]
             mem64[stack + frame.e0] = t0
             t0 = 255
@@ -465,34 +594,43 @@ mwr_batch_add_frame:
             t0 = mem64[stack + frame.e0]
             t0 &= t1
             if t0 ~= 0 then
+        // @loc channels.hydro:202
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             end
+        // @loc channels.hydro:204
             t0 = mem8[r_s1 + 1]
             t1 = 1
             t0 &= t1
             if t0 == 0 then
+        // @loc channels.hydro:205
             t0 = mem8[r_s1 + 1]
             if t0 ~= 0 then
+        // @loc channels.hydro:206
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             end
             else
+        // @loc channels.hydro:209
             t0 = mem8[r_s1]
             if t0 <u 2 then
+        // @loc channels.hydro:210
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             end
             end
+        // @loc channels.hydro:213
             t0 = mem8[r_s0 + 24]
             if t0 == 255 then
+        // @loc channels.hydro:214
             movi @t0, 18446744073709551614
             r0 := t0
             goto .ret
             end
+        // @loc channels.hydro:216
             t0 = 8
             mem64[stack + frame.e0] = t0
             t0 = mem16[r_s1 + 6]
@@ -500,6 +638,7 @@ mwr_batch_add_frame:
             t0 = mem64[stack + frame.e0]
             t0 += t1
             r_s3 := t0
+        // @loc channels.hydro:217
             t0 = mem64[r_s0 + 16]
             t0 += r_s3
             mem64[stack + frame.e0] = t0
@@ -507,10 +646,12 @@ mwr_batch_add_frame:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >u t1 then
+        // @loc channels.hydro:218
             movi @t0, 18446744073709551614
             r0 := t0
             goto .ret
             end
+        // @loc channels.hydro:220
             t0 = mem64[r_s0]
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s0 + 16]
@@ -524,11 +665,14 @@ mwr_batch_add_frame:
             invoke smem.copy
             t0 := r0
             mem64[stack + frame.l4] = t0
+        // @loc channels.hydro:221
             t0 = mem64[r_s0 + 16]
             t0 += 8
             mem64[r_s0 + 16] = t0
+        // @loc channels.hydro:222
             t0 = mem16[r_s1 + 6]
             if t0 >u 0 then
+        // @loc channels.hydro:223
             t0 = mem64[r_s0]
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s0 + 16]
@@ -542,6 +686,7 @@ mwr_batch_add_frame:
             invoke smem.copy
             t0 := r0
             mem64[stack + frame.l5] = t0
+        // @loc channels.hydro:224
             t0 = mem64[r_s0 + 16]
             mem64[stack + frame.e0] = t0
             t0 = mem16[r_s1 + 6]
@@ -550,10 +695,12 @@ mwr_batch_add_frame:
             t0 += t1
             mem64[r_s0 + 16] = t0
             end
+        // @loc channels.hydro:226
             t0 = mem8[r_s0 + 24]
             t0 += 1
             t0 = zext8(t0)
             mem8[r_s0 + 24] = t0
+        // @loc channels.hydro:227
             t0 = 0
             r0 := t0
         .ret:
@@ -561,20 +708,42 @@ mwr_batch_add_frame:
         ret
     end
 
+// @hydro-local mwr_batch_add_frag_frame bw *MwrBatchWriter channels.hydro 230 1 0 0 8 7
+// @hydro-local mwr_batch_add_frag_frame hdr const*MwrChannelFrameHdr channels.hydro 230 1 1 0 8 7
+// @hydro-local mwr_batch_add_frag_frame fpre const*MwrFragPrefix channels.hydro 230 0 0 0 8 3
+// @hydro-local mwr_batch_add_frag_frame frag_data const*u8 channels.hydro 230 0 0 8 8 3
+// @hydro-local mwr_batch_add_frag_frame frag_len u16 channels.hydro 230 1 2 0 2 7
+// @hydro-local mwr_batch_add_frag_frame has_first bool channels.hydro 246 1 4 0 1 6
+// @hydro-local mwr_batch_add_frag_frame pre_len usize channels.hydro 247 0 0 16 8 2
+// @hydro-local mwr_batch_add_frag_frame blen usize channels.hydro 251 1 3 0 8 6
+// @hydro-local mwr_batch_add_frag_frame need usize channels.hydro 255 0 0 24 8 2
+// @hydro-local mwr_batch_add_frag_frame hcopy MwrChannelFrameHdr channels.hydro 260 0 0 32 8 2
+// @hydro-local mwr_batch_add_frag_frame _ *u8 channels.hydro 267 0 0 40 8 2
+// @hydro-local mwr_batch_add_frag_frame _ *u8 channels.hydro 270 0 0 48 8 2
+// @hydro-local mwr_batch_add_frag_frame _ *u8 channels.hydro 274 0 0 56 8 2
+// @loc channels.hydro:230
 align 4
 mwr_batch_add_frag_frame:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+        if_abi win64_x64
+            mov @t0, [rsp + 40]
+        elseif_arch x86_64
+            mov @t0, r8
+        elseif_arch aarch64
+            mov @t0, x4
+        end
         frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u64, l3: u64, l6: u64, l8: u64, l9: u64, l10: u64, l11: u64, l12: u64, e0: u64, e1: u64), align 16
+            t0 = zext16(t0)
+            r_s2 := t0
             r_s0 := a0
             r_s1 := a1
             mem64[stack + frame.l2] = a2
             mem64[stack + frame.l3] = a3
-            r_s2 := a4
-            r_s2 = zext16(r_s2)
+        // @loc channels.hydro:231
             t0 = mem8[r_s0 + 26]
             if t0 ~= 0 then
                 goto .L5
@@ -586,10 +755,12 @@ mwr_batch_add_frag_frame:
                 goto .L4
             end
             .L5:
+        // @loc channels.hydro:232
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             .L4:
+        // @loc channels.hydro:234
             t0 = mem8[r_s1]
             if t0 <u 2 then
                 goto .L7
@@ -599,10 +770,12 @@ mwr_batch_add_frag_frame:
                 goto .L6
             end
             .L7:
+        // @loc channels.hydro:235
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             .L6:
+        // @loc channels.hydro:237
             t0 = mem8[r_s1 + 1]
             mem64[stack + frame.e0] = t0
             t0 = 255
@@ -612,24 +785,30 @@ mwr_batch_add_frag_frame:
             t0 = mem64[stack + frame.e0]
             t0 &= t1
             if t0 ~= 0 then
+        // @loc channels.hydro:238
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             end
+        // @loc channels.hydro:240
             t0 = mem8[r_s1 + 1]
             t1 = 1
             t0 &= t1
             if t0 == 0 then
+        // @loc channels.hydro:241
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             end
+        // @loc channels.hydro:243
             t0 = mem8[r_s0 + 24]
             if t0 == 255 then
+        // @loc channels.hydro:244
             movi @t0, 18446744073709551614
             r0 := t0
             goto .ret
             end
+        // @loc channels.hydro:246
             t0 = mem8[r_s1 + 1]
             t1 = 2
             t0 &= t1
@@ -640,12 +819,16 @@ mwr_batch_add_frag_frame:
                 t0 = 0
             end
             r_s4 := t0
+        // @loc channels.hydro:247
             t0 = 0
             mem64[stack + frame.l6] = t0
+        // @loc channels.hydro:248
             if r_s4 ~= 0 then
+        // @loc channels.hydro:249
             t0 = 8
             mem64[stack + frame.l6] = t0
             end
+        // @loc channels.hydro:251
             t0 = mem64[stack + frame.l6]
             mem64[stack + frame.e0] = t0
             t0 := r_s2
@@ -653,15 +836,19 @@ mwr_batch_add_frag_frame:
             t0 = mem64[stack + frame.e0]
             t0 += t1
             r_s3 := t0
+        // @loc channels.hydro:252
             t0 = 65535
             if r_s3 >u t0 then
+        // @loc channels.hydro:253
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             end
+        // @loc channels.hydro:255
             t0 = 8
             t0 += r_s3
             mem64[stack + frame.l8] = t0
+        // @loc channels.hydro:256
             t0 = mem64[r_s0 + 16]
             t1 = mem64[stack + frame.l8]
             t0 += t1
@@ -670,33 +857,40 @@ mwr_batch_add_frag_frame:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >u t1 then
+        // @loc channels.hydro:257
             movi @t0, 18446744073709551614
             r0 := t0
             goto .ret
             end
+        // @loc channels.hydro:260
+        // @loc channels.hydro:261
             addr_stack @t0, frame.l9
             mem64[stack + frame.e0] = t0
             t0 = mem8[r_s1]
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
+        // @loc channels.hydro:262
             addr_stack @t0, frame.l9
             t0 += 1
             mem64[stack + frame.e0] = t0
             t0 = mem8[r_s1 + 1]
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
+        // @loc channels.hydro:263
             addr_stack @t0, frame.l9
             t0 += 2
             mem64[stack + frame.e0] = t0
             t0 = mem16[r_s1 + 2]
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
+        // @loc channels.hydro:264
             addr_stack @t0, frame.l9
             t0 += 4
             mem64[stack + frame.e0] = t0
             t0 = mem16[r_s1 + 4]
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
+        // @loc channels.hydro:265
             addr_stack @t0, frame.l9
             t0 += 6
             mem64[stack + frame.e0] = t0
@@ -704,6 +898,7 @@ mwr_batch_add_frag_frame:
             t0 = zext16(t0)
             t1 = mem64[stack + frame.e0]
             mem16[t1] = t0
+        // @loc channels.hydro:267
             t0 = mem64[r_s0]
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s0 + 16]
@@ -717,10 +912,13 @@ mwr_batch_add_frag_frame:
             invoke smem.copy
             t0 := r0
             mem64[stack + frame.l10] = t0
+        // @loc channels.hydro:268
             t0 = mem64[r_s0 + 16]
             t0 += 8
             mem64[r_s0 + 16] = t0
+        // @loc channels.hydro:269
             if r_s4 ~= 0 then
+        // @loc channels.hydro:270
             t0 = mem64[r_s0]
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s0 + 16]
@@ -734,11 +932,14 @@ mwr_batch_add_frag_frame:
             invoke smem.copy
             t0 := r0
             mem64[stack + frame.l11] = t0
+        // @loc channels.hydro:271
             t0 = mem64[r_s0 + 16]
             t0 += 8
             mem64[r_s0 + 16] = t0
             end
+        // @loc channels.hydro:273
             if r_s2 >u 0 then
+        // @loc channels.hydro:274
             t0 = mem64[r_s0]
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s0 + 16]
@@ -752,6 +953,7 @@ mwr_batch_add_frag_frame:
             invoke smem.copy
             t0 := r0
             mem64[stack + frame.l12] = t0
+        // @loc channels.hydro:275
             t0 = mem64[r_s0 + 16]
             mem64[stack + frame.e0] = t0
             t0 := r_s2
@@ -760,10 +962,12 @@ mwr_batch_add_frag_frame:
             t0 += t1
             mem64[r_s0 + 16] = t0
             end
+        // @loc channels.hydro:277
             t0 = mem8[r_s0 + 24]
             t0 += 1
             t0 = zext8(t0)
             mem8[r_s0 + 24] = t0
+        // @loc channels.hydro:278
             t0 = 0
             r0 := t0
         .ret:
@@ -771,16 +975,21 @@ mwr_batch_add_frag_frame:
         ret
     end
 
+// @hydro-local mwr_batch_add_ack_block bw *MwrBatchWriter channels.hydro 281 1 0 0 8 7
+// @hydro-local mwr_batch_add_ack_block blk const*MwrChannelAckBlock channels.hydro 281 1 1 0 8 7
+// @hydro-local mwr_batch_add_ack_block _ *u8 channels.hydro 291 0 0 0 8 2
+// @loc channels.hydro:281
 align 4
 mwr_batch_add_ack_block:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1
         frame save abi.lr, abi.s0, abi.s1, locals(l2: u64, e0: u64), align 16
             r_s0 := a0
             r_s1 := a1
+        // @loc channels.hydro:282
             t0 = mem8[r_s1]
             if t0 <u 2 then
                 goto .L9
@@ -790,16 +999,20 @@ mwr_batch_add_ack_block:
                 goto .L8
             end
             .L9:
+        // @loc channels.hydro:283
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             .L8:
+        // @loc channels.hydro:285
             t0 = mem8[r_s1 + 1]
             if t0 ~= 0 then
+        // @loc channels.hydro:286
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             end
+        // @loc channels.hydro:288
             t0 = mem64[r_s0 + 16]
             t0 += 8
             mem64[stack + frame.e0] = t0
@@ -807,10 +1020,12 @@ mwr_batch_add_ack_block:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >u t1 then
+        // @loc channels.hydro:289
             movi @t0, 18446744073709551614
             r0 := t0
             goto .ret
             end
+        // @loc channels.hydro:291
             t0 = mem64[r_s0]
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s0 + 16]
@@ -824,15 +1039,19 @@ mwr_batch_add_ack_block:
             invoke smem.copy
             t0 := r0
             mem64[stack + frame.l2] = t0
+        // @loc channels.hydro:292
             t0 = mem64[r_s0 + 16]
             t0 += 8
             mem64[r_s0 + 16] = t0
+        // @loc channels.hydro:293
             t0 = mem8[r_s0 + 25]
             t1 = 8
             t0 |= t1
             mem8[r_s0 + 25] = t0
+        // @loc channels.hydro:294
             t0 = 1
             mem8[r_s0 + 26] = t0
+        // @loc channels.hydro:295
             t0 = 0
             r0 := t0
         .ret:
@@ -840,21 +1059,28 @@ mwr_batch_add_ack_block:
         ret
     end
 
+// @hydro-local mwr_batch_finish bw *MwrBatchWriter channels.hydro 298 1 0 0 8 7
+// @hydro-local mwr_batch_finish hp *MwrBatchHdr channels.hydro 299 1 1 0 8 6
+// @loc channels.hydro:298
 align 4
 mwr_batch_finish:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1
         frame save abi.s0, abi.s1, locals(e0: u64), align 16
             r_s0 := a0
+        // @loc channels.hydro:299
             t0 = mem64[r_s0]
             r_s1 := t0
+        // @loc channels.hydro:300
             t0 = mem8[r_s0 + 24]
             mem8[r_s1 + 12] = t0
+        // @loc channels.hydro:301
             t0 = mem8[r_s0 + 25]
             mem8[r_s1 + 13] = t0
+        // @loc channels.hydro:302
             t0 = mem64[r_s0 + 16]
             r0 := t0
         .ret:
@@ -862,10 +1088,16 @@ mwr_batch_finish:
         ret
     end
 
+// @hydro-local mwr_batch_open br *MwrBatchReader channels.hydro 307 1 0 0 8 7
+// @hydro-local mwr_batch_open buf const*u8 channels.hydro 307 1 2 0 8 7
+// @hydro-local mwr_batch_open len usize channels.hydro 307 1 3 0 8 7
+// @hydro-local mwr_batch_open out_hdr *MwrBatchHdr channels.hydro 307 1 1 0 8 7
+// @hydro-local mwr_batch_open _ *u8 channels.hydro 311 0 0 0 8 2
+// @loc channels.hydro:307
 align 4
 mwr_batch_open:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
@@ -874,11 +1106,14 @@ mwr_batch_open:
             r_s2 := a1
             r_s3 := a2
             r_s1 := a3
+        // @loc channels.hydro:308
             if r_s3 <u 16 then
+        // @loc channels.hydro:309
             movi @t0, 18446744073709551613
             r0 := t0
             goto .ret
             end
+        // @loc channels.hydro:311
             t0 := r_s1
             a0 := t0
             a1 := r_s2
@@ -886,6 +1121,7 @@ mwr_batch_open:
             invoke smem.copy
             t0 := r0
             mem64[stack + frame.l4] = t0
+        // @loc channels.hydro:312
             t0 = mem8[r_s1 + 13]
             mem64[stack + frame.e0] = t0
             t0 = 255
@@ -895,10 +1131,12 @@ mwr_batch_open:
             t0 = mem64[stack + frame.e0]
             t0 &= t1
             if t0 ~= 0 then
+        // @loc channels.hydro:313
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             end
+        // @loc channels.hydro:315
             t0 = mem8[r_s1 + 13]
             t1 = 4
             t0 &= t1
@@ -909,24 +1147,33 @@ mwr_batch_open:
             if t0 == 0 then
                 goto .L10
             end
+        // @loc channels.hydro:316
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             .L10:
+        // @loc channels.hydro:318
             t0 := r_s2
             mem64[r_s0] = t0
+        // @loc channels.hydro:319
             t0 := r_s3
             mem64[r_s0 + 8] = t0
+        // @loc channels.hydro:320
             t0 = 16
             mem64[r_s0 + 16] = t0
+        // @loc channels.hydro:321
             t0 = mem8[r_s1 + 12]
             mem8[r_s0 + 24] = t0
+        // @loc channels.hydro:322
             t0 = mem8[r_s1 + 13]
             mem8[r_s0 + 25] = t0
+        // @loc channels.hydro:323
             t0 = 0
             mem8[r_s0 + 26] = t0
+        // @loc channels.hydro:324
             t0 = 0
             mem8[r_s0 + 27] = t0
+        // @loc channels.hydro:325
             t0 = 0
             r0 := t0
         .ret:
@@ -934,10 +1181,16 @@ mwr_batch_open:
         ret
     end
 
+// @hydro-local mwr_batch_next_frame br *MwrBatchReader channels.hydro 329 1 0 0 8 7
+// @hydro-local mwr_batch_next_frame out_hdr *MwrChannelFrameHdr channels.hydro 329 1 1 0 8 7
+// @hydro-local mwr_batch_next_frame out_body_ptr *u64 channels.hydro 329 1 3 0 8 7
+// @hydro-local mwr_batch_next_frame _ *u8 channels.hydro 339 0 0 0 8 2
+// @hydro-local mwr_batch_next_frame blen usize channels.hydro 356 1 2 0 8 6
+// @loc channels.hydro:329
 align 4
 mwr_batch_next_frame:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
@@ -945,8 +1198,10 @@ mwr_batch_next_frame:
             r_s0 := a0
             r_s1 := a1
             r_s3 := a2
+        // @loc channels.hydro:330
             t0 = mem8[r_s0 + 24]
             if t0 == 0 then
+        // @loc channels.hydro:331
             t0 = mem8[r_s0 + 25]
             t1 = 8
             t0 &= t1
@@ -961,14 +1216,17 @@ mwr_batch_next_frame:
             if t0 == t1 then
                 goto .L11
             end
+        // @loc channels.hydro:332
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             .L11:
+        // @loc channels.hydro:334
             t0 = 0
             r0 := t0
             goto .ret
             end
+        // @loc channels.hydro:336
             t0 = mem64[r_s0 + 16]
             t0 += 8
             mem64[stack + frame.e0] = t0
@@ -976,10 +1234,12 @@ mwr_batch_next_frame:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >u t1 then
+        // @loc channels.hydro:337
             movi @t0, 18446744073709551613
             r0 := t0
             goto .ret
             end
+        // @loc channels.hydro:339
             t0 := r_s1
             a0 := t0
             t0 = mem64[r_s0]
@@ -993,12 +1253,15 @@ mwr_batch_next_frame:
             invoke smem.copy
             t0 := r0
             mem64[stack + frame.l3] = t0
+        // @loc channels.hydro:340
             t0 = mem8[r_s1]
             if t0 >=u 6 then
+        // @loc channels.hydro:341
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             end
+        // @loc channels.hydro:343
             t0 = mem8[r_s1 + 1]
             mem64[stack + frame.e0] = t0
             t0 = 255
@@ -1008,33 +1271,42 @@ mwr_batch_next_frame:
             t0 = mem64[stack + frame.e0]
             t0 &= t1
             if t0 ~= 0 then
+        // @loc channels.hydro:344
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             end
+        // @loc channels.hydro:346
             t0 = mem8[r_s1 + 1]
             t1 = 1
             t0 &= t1
             if t0 == 0 then
+        // @loc channels.hydro:347
             t0 = mem8[r_s1 + 1]
             if t0 ~= 0 then
+        // @loc channels.hydro:348
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             end
             else
+        // @loc channels.hydro:351
             t0 = mem8[r_s1]
             if t0 <u 2 then
+        // @loc channels.hydro:352
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             end
             end
+        // @loc channels.hydro:355
             t0 = mem64[r_s0 + 16]
             t0 += 8
             mem64[r_s0 + 16] = t0
+        // @loc channels.hydro:356
             t0 = mem16[r_s1 + 6]
             r_s2 := t0
+        // @loc channels.hydro:357
             t0 = mem64[r_s0 + 16]
             t0 += r_s2
             mem64[stack + frame.e0] = t0
@@ -1042,10 +1314,12 @@ mwr_batch_next_frame:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >u t1 then
+        // @loc channels.hydro:358
             movi @t0, 18446744073709551613
             r0 := t0
             goto .ret
             end
+        // @loc channels.hydro:360
             t0 = mem64[r_s0]
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s0 + 16]
@@ -1053,13 +1327,16 @@ mwr_batch_next_frame:
             t0 = mem64[stack + frame.e0]
             t0 += t1
             mem64[r_s3] = t0
+        // @loc channels.hydro:361
             t0 = mem64[r_s0 + 16]
             t0 += r_s2
             mem64[r_s0 + 16] = t0
+        // @loc channels.hydro:362
             t0 = mem8[r_s0 + 24]
             t0 -= 1
             t0 = zext8(t0)
             mem8[r_s0 + 24] = t0
+        // @loc channels.hydro:363
             t0 = 1
             r0 := t0
         .ret:
@@ -1067,56 +1344,72 @@ mwr_batch_next_frame:
         ret
     end
 
+// @hydro-local mwr_batch_next_ack_block br *MwrBatchReader channels.hydro 367 1 0 0 8 7
+// @hydro-local mwr_batch_next_ack_block out_blk *MwrChannelAckBlock channels.hydro 367 1 1 0 8 7
+// @hydro-local mwr_batch_next_ack_block _ *u8 channels.hydro 386 0 0 0 8 2
+// @hydro-local mwr_batch_next_ack_block cmask u8 channels.hydro 393 1 2 0 1 6
+// @loc channels.hydro:367
 align 4
 mwr_batch_next_ack_block:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
         frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(l2: u64, e0: u64), align 16
             r_s0 := a0
             r_s1 := a1
+        // @loc channels.hydro:368
             t0 = mem8[r_s0 + 24]
             if t0 ~= 0 then
+        // @loc channels.hydro:369
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             end
+        // @loc channels.hydro:371
             t0 = mem8[r_s0 + 25]
             t1 = 8
             t0 &= t1
             if t0 == 0 then
+        // @loc channels.hydro:372
             t0 = mem64[r_s0 + 16]
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s0 + 8]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 ~= t1 then
+        // @loc channels.hydro:373
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             end
+        // @loc channels.hydro:375
             t0 = 0
             r0 := t0
             goto .ret
             end
+        // @loc channels.hydro:377
             t0 = mem64[r_s0 + 16]
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s0 + 8]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
+        // @loc channels.hydro:378
             t0 = mem8[r_s0 + 27]
             if t0 == 0 then
+        // @loc channels.hydro:379
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             end
+        // @loc channels.hydro:381
             t0 = 0
             r0 := t0
             goto .ret
             end
+        // @loc channels.hydro:383
             t0 = mem64[r_s0 + 16]
             t0 += 8
             mem64[stack + frame.e0] = t0
@@ -1124,10 +1417,12 @@ mwr_batch_next_ack_block:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >u t1 then
+        // @loc channels.hydro:384
             movi @t0, 18446744073709551613
             r0 := t0
             goto .ret
             end
+        // @loc channels.hydro:386
             t0 := r_s1
             a0 := t0
             t0 = mem64[r_s0]
@@ -1141,6 +1436,7 @@ mwr_batch_next_ack_block:
             invoke smem.copy
             t0 := r0
             mem64[stack + frame.l2] = t0
+        // @loc channels.hydro:387
             t0 = mem8[r_s1]
             if t0 <u 2 then
                 goto .L13
@@ -1150,16 +1446,20 @@ mwr_batch_next_ack_block:
                 goto .L12
             end
             .L13:
+        // @loc channels.hydro:388
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             .L12:
+        // @loc channels.hydro:390
             t0 = mem8[r_s1 + 1]
             if t0 ~= 0 then
+        // @loc channels.hydro:391
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             end
+        // @loc channels.hydro:393
             t0 = 1
             t0 = zext8(t0)
             mem64[stack + frame.e0] = t0
@@ -1188,23 +1488,29 @@ mwr_batch_next_ack_block:
             end
             t0 = zext8(t0)
             r_s2 := t0
+        // @loc channels.hydro:394
             t0 = mem8[r_s0 + 26]
             t0 &= r_s2
             if t0 ~= 0 then
+        // @loc channels.hydro:395
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             end
+        // @loc channels.hydro:397
             t0 = mem8[r_s0 + 26]
             t0 |= r_s2
             mem8[r_s0 + 26] = t0
+        // @loc channels.hydro:398
             t0 = mem8[r_s0 + 27]
             t0 += 1
             t0 = zext8(t0)
             mem8[r_s0 + 27] = t0
+        // @loc channels.hydro:399
             t0 = mem64[r_s0 + 16]
             t0 += 8
             mem64[r_s0 + 16] = t0
+        // @loc channels.hydro:400
             t0 = 1
             r0 := t0
         .ret:
@@ -1212,19 +1518,24 @@ mwr_batch_next_ack_block:
         ret
     end
 
+// @hydro-local mwr_sack_init w *MwrSackWindow channels.hydro 405 1 0 0 8 7
+// @loc channels.hydro:405
 align 4
 mwr_sack_init:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0
         frame save abi.s0, locals(e0: u64), align 16
             r_s0 := a0
+        // @loc channels.hydro:406
             t0 = 0
             mem16[r_s0] = t0
+        // @loc channels.hydro:407
             t0 = 0
             mem32[r_s0 + 4] = t0
+        // @loc channels.hydro:408
             t0 = 1
             mem16[r_s0 + 8] = t0
         .ret:
@@ -1232,10 +1543,16 @@ mwr_sack_init:
         ret
     end
 
+// @hydro-local mwr_sack_on_rx w *MwrSackWindow channels.hydro 413 1 0 0 8 7
+// @hydro-local mwr_sack_on_rx seq u16 channels.hydro 413 1 3 0 2 7
+// @hydro-local mwr_sack_on_rx diff i16 channels.hydro 414 1 1 0 2 6
+// @hydro-local mwr_sack_on_rx bit_idx u32 channels.hydro 430 1 4 0 4 6
+// @hydro-local mwr_sack_on_rx mask u32 channels.hydro 431 1 2 0 4 6
+// @loc channels.hydro:413
 align 4
 mwr_sack_on_rx:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
@@ -1243,6 +1560,7 @@ mwr_sack_on_rx:
             r_s0 := a0
             r_s3 := a1
             r_s3 = zext16(r_s3)
+        // @loc channels.hydro:414
             t0 := r_s3
             mem64[stack + frame.e0] = t0
             t0 = mem16[r_s0]
@@ -1252,19 +1570,25 @@ mwr_sack_on_rx:
             t0 = zext16(t0)
             t0 = sext16(t0)
             r_s1 := t0
+        // @loc channels.hydro:415
             if r_s1 <=s 0 then
+        // @loc channels.hydro:416
             t0 = 0
             r0 := t0
             goto .ret
             end
+        // @loc channels.hydro:418
             if r_s1 == 1 then
+        // @loc channels.hydro:419
             t0 = mem16[r_s0]
             t0 += 1
             t0 = zext16(t0)
             mem16[r_s0] = t0
+        // @loc channels.hydro:420
             t0 = mem32[r_s0 + 4]
             t0 >>= 1
             mem32[r_s0 + 4] = t0
+        // @loc channels.hydro:421
             .L14:
             t0 = mem32[r_s0 + 4]
             t1 = 1
@@ -1272,29 +1596,36 @@ mwr_sack_on_rx:
             if t0 == 0 then
                 goto .L15
             end
+        // @loc channels.hydro:422
             t0 = mem16[r_s0]
             t0 += 1
             t0 = zext16(t0)
             mem16[r_s0] = t0
+        // @loc channels.hydro:423
             t0 = mem32[r_s0 + 4]
             t0 >>= 1
             mem32[r_s0 + 4] = t0
             goto .L14
             .L15:
+        // @loc channels.hydro:425
             t0 = 1
             r0 := t0
             goto .ret
             end
+        // @loc channels.hydro:427
             if r_s1 >s 32 then
+        // @loc channels.hydro:428
             movi @t0, 18446744073709551612
             r0 := t0
             goto .ret
             end
+        // @loc channels.hydro:430
             t0 := r_s1
             t0 -= 1
             t0 = sext16(t0)
             t0:32 := t0:32
             r_s4 := t0
+        // @loc channels.hydro:431
             t0 = 1
             t0:32 := t0:32
             t1 := r_s4
@@ -1320,16 +1651,20 @@ mwr_sack_on_rx:
             end
             t0:32 := t0:32
             r_s2 := t0
+        // @loc channels.hydro:432
             t0 = mem32[r_s0 + 4]
             t0 &= r_s2
             if t0 ~= 0 then
+        // @loc channels.hydro:433
             t0 = 0
             r0 := t0
             goto .ret
             end
+        // @loc channels.hydro:435
             t0 = mem32[r_s0 + 4]
             t0 |= r_s2
             mem32[r_s0 + 4] = t0
+        // @loc channels.hydro:436
             t0 = 1
             r0 := t0
         .ret:
@@ -1337,10 +1672,14 @@ mwr_sack_on_rx:
         ret
     end
 
+// @hydro-local mwr_sack_make_block w const*MwrSackWindow channels.hydro 439 1 1 0 8 7
+// @hydro-local mwr_sack_make_block channel_id u8 channels.hydro 439 1 2 0 1 7
+// @hydro-local mwr_sack_make_block out_blk *MwrChannelAckBlock channels.hydro 439 1 0 0 8 7
+// @loc channels.hydro:439
 align 4
 mwr_sack_make_block:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
@@ -1349,12 +1688,16 @@ mwr_sack_make_block:
             r_s2 := a1
             r_s2 = zext8(r_s2)
             r_s0 := a2
+        // @loc channels.hydro:440
             t0 := r_s2
             mem8[r_s0] = t0
+        // @loc channels.hydro:441
             t0 = 0
             mem8[r_s0 + 1] = t0
+        // @loc channels.hydro:442
             t0 = mem16[r_s1]
             mem16[r_s0 + 2] = t0
+        // @loc channels.hydro:443
             t0 = mem32[r_s1 + 4]
             mem32[r_s0 + 4] = t0
         .ret:
@@ -1362,14 +1705,33 @@ mwr_sack_make_block:
         ret
     end
 
+// @hydro-local mwr_sack_find_missing blk const*MwrChannelAckBlock channels.hydro 449 1 3 0 8 7
+// @hydro-local mwr_sack_find_missing tx_una_seq u16 channels.hydro 449 0 0 0 2 3
+// @hydro-local mwr_sack_find_missing tx_highest_seq u16 channels.hydro 449 0 0 8 2 3
+// @hydro-local mwr_sack_find_missing out_seqs *u16 channels.hydro 449 0 0 16 8 3
+// @hydro-local mwr_sack_find_missing max_out usize channels.hydro 449 0 0 24 8 3
+// @hydro-local mwr_sack_find_missing min_cum u16 channels.hydro 453 0 0 32 2 2
+// @hydro-local mwr_sack_find_missing count usize channels.hydro 457 1 1 0 8 6
+// @hydro-local mwr_sack_find_missing i u32 channels.hydro 458 1 0 0 4 6
+// @hydro-local mwr_sack_find_missing cand u16 channels.hydro 460 1 2 0 2 6
+// @hydro-local mwr_sack_find_missing bit u32 channels.hydro 464 1 4 0 4 6
+// @loc channels.hydro:449
 align 4
 mwr_sack_find_missing:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+        if_abi win64_x64
+            mov @t0, [rsp + 40]
+        elseif_arch x86_64
+            mov @t0, r8
+        elseif_arch aarch64
+            mov @t0, x4
+        end
         frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u64, l2: u64, l3: u64, l4: u64, l5: u64, e0: u64), align 16
+            mem64[stack + frame.l4] = t0
             r_s3 := a0
             t0 := a1
             t0 = zext16(t0)
@@ -1378,20 +1740,23 @@ mwr_sack_find_missing:
             t0 = zext16(t0)
             mem64[stack + frame.l2] = t0
             mem64[stack + frame.l3] = a3
-            mem64[stack + frame.l4] = a4
+        // @loc channels.hydro:450
             a0 = mem64[stack + frame.l2]
             a1 = mem64[stack + frame.l1]
             invoke mwr_seq_lt
             t0 := r0
             if t0 ~= 0 then
+        // @loc channels.hydro:451
             t0 = 0
             r0 := t0
             goto .ret
             end
+        // @loc channels.hydro:453
             t0 = mem64[stack + frame.l1]
             t0 -= 1
             t0 = zext16(t0)
             mem64[stack + frame.l5] = t0
+        // @loc channels.hydro:454
             t0 = mem16[r_s3 + 2]
             a0 := t0
             a1 = mem64[stack + frame.l5]
@@ -1409,16 +1774,21 @@ mwr_sack_find_missing:
                 goto .L16
             end
             .L17:
+        // @loc channels.hydro:455
             t0 = 0
             r0 := t0
             goto .ret
             .L16:
+        // @loc channels.hydro:457
             r_s1 = 0
+        // @loc channels.hydro:458
             r_s0 = 0
+        // @loc channels.hydro:459
             .L18:
             if r_s0 >=u 32 then
                 goto .L19
             end
+        // @loc channels.hydro:460
             t0 = mem16[r_s3 + 2]
             t0 += 1
             t0 = zext16(t0)
@@ -1430,13 +1800,16 @@ mwr_sack_find_missing:
             t0 += t1
             t0 = zext16(t0)
             r_s2 := t0
+        // @loc channels.hydro:461
             a0 = mem64[stack + frame.l2]
             a1 := r_s2
             invoke mwr_seq_lt
             t0 := r0
             if t0 ~= 0 then
+        // @loc channels.hydro:462
             goto .L19
             end
+        // @loc channels.hydro:464
             t0 = 1
             t0:32 := t0:32
             t1 := r_s0
@@ -1462,25 +1835,31 @@ mwr_sack_find_missing:
             end
             t0:32 := t0:32
             r_s4 := t0
+        // @loc channels.hydro:465
             t0 = mem32[r_s3 + 4]
             t0 &= r_s4
             if t0 == 0 then
+        // @loc channels.hydro:466
             t0 = mem64[stack + frame.l4]
             if r_s1 <u t0 then
+        // @loc channels.hydro:467
             t0 := r_s2
             t1 = mem64[stack + frame.l3]
             mem16[t1 + r_s1 * 2] = t0
+        // @loc channels.hydro:468
             t0 := r_s1
             t0 += 1
             r_s1 := t0
             end
             end
+        // @loc channels.hydro:471
             t0 := r_s0
             t0 += 1
             t0:32 := t0:32
             r_s0 := t0
             goto .L18
             .L19:
+        // @loc channels.hydro:473
             t0 := r_s1
             r0 := t0
         .ret:
@@ -1488,16 +1867,21 @@ mwr_sack_find_missing:
         ret
     end
 
+// @hydro-local mwr_frag_calc_count total_bytes usize channels.hydro 478 1 0 0 8 7
+// @hydro-local mwr_frag_calc_count max_chunk usize channels.hydro 478 1 1 0 8 7
+// @hydro-local mwr_frag_calc_count n usize channels.hydro 482 1 2 0 8 6
+// @loc channels.hydro:478
 align 4
 mwr_frag_calc_count:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
         frame save abi.s0, abi.s1, abi.s2, locals(e0: u64), align 16
             r_s0 := a0
             r_s1 := a1
+        // @loc channels.hydro:479
             if r_s0 == 0 then
                 goto .L21
             end
@@ -1505,10 +1889,12 @@ mwr_frag_calc_count:
                 goto .L20
             end
             .L21:
+        // @loc channels.hydro:480
             t0 = 0
             r0 := t0
             goto .ret
             .L20:
+        // @loc channels.hydro:482
             t0 = 1
             mem64[stack + frame.e0] = t0
             t0 := r_s0
@@ -1530,12 +1916,15 @@ mwr_frag_calc_count:
             t0 = mem64[stack + frame.e0]
             t0 += t1
             r_s2 := t0
+        // @loc channels.hydro:483
             t0 = 4096
             if r_s2 >u t0 then
+        // @loc channels.hydro:484
             t0 = 0
             r0 := t0
             goto .ret
             end
+        // @loc channels.hydro:486
             t0 := r_s2
             t0 = zext16(t0)
             r0 := t0
@@ -1544,10 +1933,15 @@ mwr_frag_calc_count:
         ret
     end
 
+// @hydro-local mwr_frag_reasm_init r *MwrFragReasm channels.hydro 489 1 0 0 8 7
+// @hydro-local mwr_frag_reasm_init data_buf *u8 channels.hydro 489 1 1 0 8 7
+// @hydro-local mwr_frag_reasm_init data_cap usize channels.hydro 489 1 2 0 8 7
+// @hydro-local mwr_frag_reasm_init _ *u8 channels.hydro 490 0 0 0 8 2
+// @loc channels.hydro:489
 align 4
 mwr_frag_reasm_init:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
@@ -1555,14 +1949,17 @@ mwr_frag_reasm_init:
             r_s0 := a0
             r_s1 := a1
             r_s2 := a2
+        // @loc channels.hydro:490
             t0 := r_s0
             a0 := t0
             a1 = 560
             invoke smem.zero
             t0 := r0
             mem64[stack + frame.l3] = t0
+        // @loc channels.hydro:491
             t0 := r_s1
             mem64[r_s0] = t0
+        // @loc channels.hydro:492
             t0 := r_s2
             mem64[r_s0 + 8] = t0
         .ret:
@@ -1570,27 +1967,37 @@ mwr_frag_reasm_init:
         ret
     end
 
+// @hydro-local mwr_frag_reasm_reset r *MwrFragReasm channels.hydro 495 1 0 0 8 7
+// @hydro-local mwr_frag_reasm_reset buf *u8 channels.hydro 496 1 1 0 8 6
+// @hydro-local mwr_frag_reasm_reset cap usize channels.hydro 497 1 2 0 8 6
+// @hydro-local mwr_frag_reasm_reset _ *u8 channels.hydro 498 0 0 0 8 2
+// @loc channels.hydro:495
 align 4
 mwr_frag_reasm_reset:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
         frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(l3: u64, e0: u64), align 16
             r_s0 := a0
+        // @loc channels.hydro:496
             t0 = mem64[r_s0]
             r_s1 := t0
+        // @loc channels.hydro:497
             t0 = mem64[r_s0 + 8]
             r_s2 := t0
+        // @loc channels.hydro:498
             t0 := r_s0
             a0 := t0
             a1 = 560
             invoke smem.zero
             t0 := r0
             mem64[stack + frame.l3] = t0
+        // @loc channels.hydro:499
             t0 := r_s1
             mem64[r_s0] = t0
+        // @loc channels.hydro:500
             t0 := r_s2
             mem64[r_s0 + 8] = t0
         .ret:
@@ -1598,10 +2005,32 @@ mwr_frag_reasm_reset:
         ret
     end
 
+// @hydro-local mwr_frag_reasm_feed r *MwrFragReasm channels.hydro 506 1 0 0 8 7
+// @hydro-local mwr_frag_reasm_feed fhdr const*MwrChannelFrameHdr channels.hydro 506 1 1 0 8 7
+// @hydro-local mwr_frag_reasm_feed body const*u8 channels.hydro 506 0 0 0 8 3
+// @hydro-local mwr_frag_reasm_feed is_first bool channels.hydro 513 0 0 8 1 2
+// @hydro-local mwr_frag_reasm_feed has_last bool channels.hydro 514 0 0 16 1 2
+// @hydro-local mwr_frag_reasm_feed zstd_flag u8 channels.hydro 515 1 4 0 1 6
+// @hydro-local mwr_frag_reasm_feed payload_ptr const*u8 channels.hydro 519 0 0 24 8 2
+// @hydro-local mwr_frag_reasm_feed payload_len usize channels.hydro 520 1 2 0 8 6
+// @hydro-local mwr_frag_reasm_feed frag_idx u16 channels.hydro 521 1 3 0 2 6
+// @hydro-local mwr_frag_reasm_feed pre MwrFragPrefix channels.hydro 527 0 0 32 8 2
+// @hydro-local mwr_frag_reasm_feed _p *u8 channels.hydro 528 0 0 40 8 2
+// @hydro-local mwr_frag_reasm_feed fc64 u64 channels.hydro 553 0 0 48 8 2
+// @hydro-local mwr_frag_reasm_feed cs64 u64 channels.hydro 554 0 0 56 8 2
+// @hydro-local mwr_frag_reasm_feed tb64 u64 channels.hydro 555 0 0 64 8 2
+// @hydro-local mwr_frag_reasm_feed delta i16 channels.hydro 589 0 0 72 2 2
+// @hydro-local mwr_frag_reasm_feed word usize channels.hydro 600 0 0 80 8 2
+// @hydro-local mwr_frag_reasm_feed bit u64 channels.hydro 601 0 0 88 8 2
+// @hydro-local mwr_frag_reasm_feed dst_off_u64 u64 channels.hydro 607 0 0 96 8 2
+// @hydro-local mwr_frag_reasm_feed end_u64 u64 channels.hydro 608 0 0 104 8 2
+// @hydro-local mwr_frag_reasm_feed dst_off usize channels.hydro 622 0 0 112 8 2
+// @hydro-local mwr_frag_reasm_feed _ *u8 channels.hydro 624 0 0 120 8 2
+// @loc channels.hydro:506
 align 4
 mwr_frag_reasm_feed:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
@@ -1609,14 +2038,17 @@ mwr_frag_reasm_feed:
             r_s0 := a0
             r_s1 := a1
             mem64[stack + frame.l2] = a2
+        // @loc channels.hydro:507
             t0 = mem8[r_s1 + 1]
             t1 = 1
             t0 &= t1
             if t0 == 0 then
+        // @loc channels.hydro:508
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             end
+        // @loc channels.hydro:510
             t0 = mem8[r_s1]
             if t0 <u 2 then
                 goto .L23
@@ -1626,10 +2058,12 @@ mwr_frag_reasm_feed:
                 goto .L22
             end
             .L23:
+        // @loc channels.hydro:511
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             .L22:
+        // @loc channels.hydro:513
             t0 = mem8[r_s1 + 1]
             t1 = 2
             t0 &= t1
@@ -1640,6 +2074,7 @@ mwr_frag_reasm_feed:
                 t0 = 0
             end
             mem64[stack + frame.l3] = t0
+        // @loc channels.hydro:514
             t0 = mem8[r_s1 + 1]
             t1 = 4
             t0 &= t1
@@ -1650,25 +2085,36 @@ mwr_frag_reasm_feed:
                 t0 = 0
             end
             mem64[stack + frame.l4] = t0
+        // @loc channels.hydro:515
             r_s4 = 0
+        // @loc channels.hydro:516
             t0 = mem8[r_s1 + 1]
             t1 = 8
             t0 &= t1
             if t0 ~= 0 then
+        // @loc channels.hydro:517
             r_s4 = 1
             end
+        // @loc channels.hydro:519
             t0 = mem64[stack + frame.l2]
             mem64[stack + frame.l6] = t0
+        // @loc channels.hydro:520
             t0 = mem16[r_s1 + 6]
             r_s2 := t0
+        // @loc channels.hydro:521
             r_s3 = 0
+        // @loc channels.hydro:523
             t0 = mem64[stack + frame.l3]
             if t0 ~= 0 then
+        // @loc channels.hydro:524
             if r_s2 <u 8 then
+        // @loc channels.hydro:525
             movi @t0, 18446744073709551613
             r0 := t0
             goto .ret
             end
+        // @loc channels.hydro:527
+        // @loc channels.hydro:528
             addr_stack @t0, frame.l9
             a0 := t0
             a1 = mem64[stack + frame.l2]
@@ -1676,6 +2122,7 @@ mwr_frag_reasm_feed:
             invoke smem.copy
             t0 := r0
             mem64[stack + frame.l10] = t0
+        // @loc channels.hydro:529
             addr_stack @t0, frame.l9
             t0 = mem16[t0 + 2]
             if t0 == 0 then
@@ -1688,10 +2135,12 @@ mwr_frag_reasm_feed:
                 goto .L24
             end
             .L25:
+        // @loc channels.hydro:530
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             .L24:
+        // @loc channels.hydro:532
             addr_stack @t0, frame.l9
             t0 = mem32[t0 + 4]
             if t0 == 0 then
@@ -1704,10 +2153,12 @@ mwr_frag_reasm_feed:
                 goto .L26
             end
             .L27:
+        // @loc channels.hydro:533
             movi @t0, 18446744073709551612
             r0 := t0
             goto .ret
             .L26:
+        // @loc channels.hydro:535
             addr_stack @t0, frame.l9
             t0 = mem32[t0 + 4]
             mem64[stack + frame.e0] = t0
@@ -1715,10 +2166,12 @@ mwr_frag_reasm_feed:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >u t1 then
+        // @loc channels.hydro:536
             movi @t0, 18446744073709551612
             r0 := t0
             goto .ret
             end
+        // @loc channels.hydro:538
             t0 = mem64[stack + frame.l4]
             mem64[stack + frame.e0] = t0
             addr_stack @t0, frame.l9
@@ -1732,40 +2185,52 @@ mwr_frag_reasm_feed:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 ~= t1 then
+        // @loc channels.hydro:539
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             end
+        // @loc channels.hydro:541
             t0 = mem64[stack + frame.l2]
             t0 += 8
             mem64[stack + frame.l6] = t0
+        // @loc channels.hydro:542
             t0 := r_s2
             t0 -= 8
             r_s2 := t0
+        // @loc channels.hydro:545
             addr_stack @t0, frame.l9
             t0 = mem16[t0 + 2]
             if t0 == 1 then
+        // @loc channels.hydro:546
             addr_stack @t0, frame.l9
             t0 = mem32[t0 + 4]
             if r_s2 ~= t0 then
+        // @loc channels.hydro:547
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             end
             else
+        // @loc channels.hydro:550
             if r_s2 == 0 then
+        // @loc channels.hydro:551
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             end
+        // @loc channels.hydro:553
             addr_stack @t0, frame.l9
             t0 = mem16[t0 + 2]
             mem64[stack + frame.l11] = t0
+        // @loc channels.hydro:554
             t0 := r_s2
             mem64[stack + frame.l12] = t0
+        // @loc channels.hydro:555
             addr_stack @t0, frame.l9
             t0 = mem32[t0 + 4]
             mem64[stack + frame.l13] = t0
+        // @loc channels.hydro:556
             t0 = mem64[stack + frame.l11]
             t0 -= 1
             t1 = mem64[stack + frame.l12]
@@ -1782,35 +2247,47 @@ mwr_frag_reasm_feed:
                 goto .L28
             end
             .L29:
+        // @loc channels.hydro:557
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             .L28:
             end
+        // @loc channels.hydro:561
             t0 = mem8[r_s0 + 32]
             if t0 == 0 then
+        // @loc channels.hydro:562
             addr_stack @t0, frame.l9
             t0 = mem16[t0]
             mem16[r_s0 + 24] = t0
+        // @loc channels.hydro:563
             t0 = mem16[r_s1 + 4]
             mem16[r_s0 + 26] = t0
+        // @loc channels.hydro:564
             addr_stack @t0, frame.l9
             t0 = mem16[t0 + 2]
             mem16[r_s0 + 28] = t0
+        // @loc channels.hydro:565
             addr_stack @t0, frame.l9
             t0 = mem32[t0 + 4]
             mem32[r_s0 + 16] = t0
+        // @loc channels.hydro:566
             t0 := r_s2
             t0:32 := t0:32
             mem32[r_s0 + 20] = t0
+        // @loc channels.hydro:567
             t0 = 0
             mem16[r_s0 + 30] = t0
+        // @loc channels.hydro:568
             t0 = mem8[r_s1]
             mem8[r_s0 + 34] = t0
+        // @loc channels.hydro:569
             t0 = mem16[r_s1 + 2]
             mem16[r_s0 + 36] = t0
+        // @loc channels.hydro:570
             t0 := r_s4
             mem8[r_s0 + 33] = t0
+        // @loc channels.hydro:571
             t0 := r_s0
             t0 += 48
             mem64[stack + frame.e0] = t0
@@ -1823,9 +2300,11 @@ mwr_frag_reasm_feed:
             invoke smem.zero
             t0 := r0
             mem64[stack + frame.l10] = t0
+        // @loc channels.hydro:572
             t0 = 1
             mem8[r_s0 + 32] = t0
             else
+        // @loc channels.hydro:574
             addr_stack @t0, frame.l9
             t0 = mem16[t0]
             mem64[stack + frame.e0] = t0
@@ -1854,10 +2333,12 @@ mwr_frag_reasm_feed:
                 goto .L30
             end
             .L31:
+        // @loc channels.hydro:575
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             .L30:
+        // @loc channels.hydro:577
             t0 = mem16[r_s1 + 4]
             mem64[stack + frame.e0] = t0
             t0 = mem16[r_s0 + 26]
@@ -1887,19 +2368,24 @@ mwr_frag_reasm_feed:
                 goto .L32
             end
             .L33:
+        // @loc channels.hydro:578
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             .L32:
             end
+        // @loc channels.hydro:581
             r_s3 = 0
             else
+        // @loc channels.hydro:583
             t0 = mem8[r_s0 + 32]
             if t0 == 0 then
+        // @loc channels.hydro:584
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             end
+        // @loc channels.hydro:586
             t0 = mem8[r_s1]
             mem64[stack + frame.e0] = t0
             t0 = mem8[r_s0 + 34]
@@ -1921,10 +2407,12 @@ mwr_frag_reasm_feed:
                 goto .L34
             end
             .L35:
+        // @loc channels.hydro:587
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             .L34:
+        // @loc channels.hydro:589
             t0 = mem16[r_s1 + 4]
             mem64[stack + frame.e0] = t0
             t0 = mem16[r_s0 + 26]
@@ -1934,6 +2422,7 @@ mwr_frag_reasm_feed:
             t0 = zext16(t0)
             t0 = sext16(t0)
             mem64[stack + frame.l14] = t0
+        // @loc channels.hydro:590
             t0 = mem64[stack + frame.l14]
             if t0 <=s 0 then
                 goto .L37
@@ -1948,13 +2437,16 @@ mwr_frag_reasm_feed:
                 goto .L36
             end
             .L37:
+        // @loc channels.hydro:591
             movi @t0, 18446744073709551612
             r0 := t0
             goto .ret
             .L36:
+        // @loc channels.hydro:593
             t0 = mem64[stack + frame.l14]
             t0 = zext16(t0)
             r_s3 := t0
+        // @loc channels.hydro:594
             t0 = mem64[stack + frame.l4]
             mem64[stack + frame.e0] = t0
             t0 := r_s3
@@ -1972,14 +2464,17 @@ mwr_frag_reasm_feed:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 ~= t1 then
+        // @loc channels.hydro:595
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             end
             end
+        // @loc channels.hydro:600
             t0 := r_s3
             t0 >>= 6
             mem64[stack + frame.l15] = t0
+        // @loc channels.hydro:601
             t0 = 1
             mem64[stack + frame.e0] = t0
             t0 := r_s3
@@ -2012,6 +2507,7 @@ mwr_frag_reasm_feed:
                 t0 <<= 1
             end
             mem64[stack + frame.l16] = t0
+        // @loc channels.hydro:602
             t0 := r_s0
             t0 += 48
             mem64[stack + frame.e0] = t0
@@ -2023,10 +2519,12 @@ mwr_frag_reasm_feed:
             t1 = mem64[stack + frame.l16]
             t0 &= t1
             if t0 ~= 0 then
+        // @loc channels.hydro:603
             movi @t0, 18446744073709551611
             r0 := t0
             goto .ret
             end
+        // @loc channels.hydro:607
             t0 := r_s3
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s0 + 20]
@@ -2034,6 +2532,7 @@ mwr_frag_reasm_feed:
             t0 = mem64[stack + frame.e0]
             t0 *= t1
             mem64[stack + frame.l17] = t0
+        // @loc channels.hydro:608
             t0 = mem64[stack + frame.l17]
             mem64[stack + frame.e0] = t0
             t0 := r_s2
@@ -2041,16 +2540,19 @@ mwr_frag_reasm_feed:
             t0 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.l18] = t0
+        // @loc channels.hydro:609
             t0 = mem64[stack + frame.l18]
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s0 + 16]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >u t1 then
+        // @loc channels.hydro:610
             movi @t0, 18446744073709551612
             r0 := t0
             goto .ret
             end
+        // @loc channels.hydro:612
             t0 := r_s3
             t0 += 1
             t0 = zext16(t0)
@@ -2059,27 +2561,34 @@ mwr_frag_reasm_feed:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 <u t1 then
+        // @loc channels.hydro:613
             t0 = mem32[r_s0 + 20]
             if r_s2 ~= t0 then
+        // @loc channels.hydro:614
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             end
             else
+        // @loc channels.hydro:617
             t0 = mem64[stack + frame.l18]
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s0 + 16]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 ~= t1 then
+        // @loc channels.hydro:618
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             end
             end
+        // @loc channels.hydro:622
             t0 = mem64[stack + frame.l17]
             mem64[stack + frame.l19] = t0
+        // @loc channels.hydro:623
             if r_s2 >u 0 then
+        // @loc channels.hydro:624
             t0 = mem64[r_s0]
             t1 = mem64[stack + frame.l19]
             t0 += t1
@@ -2090,6 +2599,7 @@ mwr_frag_reasm_feed:
             t0 := r0
             mem64[stack + frame.l20] = t0
             end
+        // @loc channels.hydro:626
             t0 := r_s0
             t0 += 48
             mem64[stack + frame.e0] = t0
@@ -2110,20 +2620,24 @@ mwr_frag_reasm_feed:
             t0 |= t1
             t1 = mem64[stack + frame.e0]
             mem64[t1] = t0
+        // @loc channels.hydro:627
             t0 = mem16[r_s0 + 30]
             t0 += 1
             t0 = zext16(t0)
             mem16[r_s0 + 30] = t0
+        // @loc channels.hydro:629
             t0 = mem16[r_s0 + 30]
             mem64[stack + frame.e0] = t0
             t0 = mem16[r_s0 + 28]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
+        // @loc channels.hydro:630
             t0 = 1
             r0 := t0
             goto .ret
             end
+        // @loc channels.hydro:632
             t0 = 0
             r0 := t0
         .ret:

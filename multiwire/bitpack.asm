@@ -34,80 +34,174 @@ assert BitReader.overflow == 25
 assert BitReader._pad == 26
 
 // hydro: function bitw_init(w: *BitWriter, buf: *u8, cap: usize)
+if_abi win64_x64
+    contract bitw_init
+        inputs    abi.arg0, abi.arg1, abi.arg2
+        outputs   none
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract bitw_init
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   none
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
 end
+end
 // hydro: function bitw_write_bits(w: *BitWriter, val: u64, nbits: u32): bool
+if_abi win64_x64
+    contract bitw_write_bits
+        inputs    abi.arg0, abi.arg1, abi.arg2
+        outputs   abi.ret0
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract bitw_write_bits
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   abi.ret0
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
 end
+end
 // hydro: function bitw_align_byte(w: *BitWriter): bool
+if_abi win64_x64
+    contract bitw_align_byte
+        inputs    abi.arg0
+        outputs   abi.ret0
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract bitw_align_byte
     inputs    abi.arg0
     outputs   abi.ret0
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
 end
+end
 // hydro: function bitw_bytes_written(w: *const BitWriter): usize
+if_abi win64_x64
+    contract bitw_bytes_written
+        inputs    abi.arg0
+        outputs   abi.ret0
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract bitw_bytes_written
     inputs    abi.arg0
     outputs   abi.ret0
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
 end
+end
 // hydro: function bitw_write_varint(w: *BitWriter, val: u64): bool
+if_abi win64_x64
+    contract bitw_write_varint
+        inputs    abi.arg0, abi.arg1
+        outputs   abi.ret0
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract bitw_write_varint
     inputs    abi.arg0, abi.arg1
     outputs   abi.ret0
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
 end
+end
 // hydro: function bitr_init(r: *BitReader, buf: *const u8, len: usize)
+if_abi win64_x64
+    contract bitr_init
+        inputs    abi.arg0, abi.arg1, abi.arg2
+        outputs   none
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract bitr_init
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   none
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
 end
+end
 // hydro: function bitr_bits_remaining(r: *const BitReader): usize
+if_abi win64_x64
+    contract bitr_bits_remaining
+        inputs    abi.arg0
+        outputs   abi.ret0
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract bitr_bits_remaining
     inputs    abi.arg0
     outputs   abi.ret0
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
 end
+end
 // hydro: function bitr_read_bits(r: *BitReader, nbits: u32): (u64, bool)
+if_abi win64_x64
+    contract bitr_read_bits
+        inputs    abi.arg0, abi.arg1
+        outputs   abi.ret0, abi.ret1
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract bitr_read_bits
     inputs    abi.arg0, abi.arg1
     outputs   abi.ret0, abi.ret1
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
 end
+end
 // hydro: function bitr_align_byte(r: *BitReader): bool
+if_abi win64_x64
+    contract bitr_align_byte
+        inputs    abi.arg0
+        outputs   abi.ret0
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract bitr_align_byte
     inputs    abi.arg0
     outputs   abi.ret0
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
 end
+end
 // hydro: function bitr_read_varint(r: *BitReader): (u64, bool)
+if_abi win64_x64
+    contract bitr_read_varint
+        inputs    abi.arg0
+        outputs   abi.ret0, abi.ret1
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract bitr_read_varint
     inputs    abi.arg0
     outputs   abi.ret0, abi.ret1
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
 end
+end
 region text
+// @hydro-local bitw_init w *BitWriter bitpack.hydro 40 1 0 0 8 7
+// @hydro-local bitw_init buf *u8 bitpack.hydro 40 1 1 0 8 7
+// @hydro-local bitw_init cap usize bitpack.hydro 40 1 2 0 8 7
+// @loc bitpack.hydro:40
 align 4
 bitw_init:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
@@ -115,14 +209,19 @@ bitw_init:
             r_s0 := a0
             r_s1 := a1
             r_s2 := a2
+        // @loc bitpack.hydro:41
             t0 := r_s1
             mem64[r_s0] = t0
+        // @loc bitpack.hydro:42
             t0 := r_s2
             mem64[r_s0 + 8] = t0
+        // @loc bitpack.hydro:43
             t0 = 0
             mem64[r_s0 + 16] = t0
+        // @loc bitpack.hydro:44
             t0 = 0
             mem8[r_s0 + 24] = t0
+        // @loc bitpack.hydro:45
             t0 = 0
             mem8[r_s0 + 25] = t0
         .ret:
@@ -130,10 +229,23 @@ bitw_init:
         ret
     end
 
+// @hydro-local bitw_write_bits w *BitWriter bitpack.hydro 48 1 0 0 8 7
+// @hydro-local bitw_write_bits val u64 bitpack.hydro 48 0 0 0 8 3
+// @hydro-local bitw_write_bits nbits u32 bitpack.hydro 48 0 0 8 4 3
+// @hydro-local bitw_write_bits rem_bytes usize bitpack.hydro 57 0 0 16 8 2
+// @hydro-local bitw_write_bits rem_bits usize bitpack.hydro 59 0 0 24 8 2
+// @hydro-local bitw_write_bits v u64 bitpack.hydro 66 1 4 0 8 6
+// @hydro-local bitw_write_bits rem u32 bitpack.hydro 67 1 3 0 4 6
+// @hydro-local bitw_write_bits bp u32 bitpack.hydro 69 1 1 0 4 6
+// @hydro-local bitw_write_bits avail u32 bitpack.hydro 70 0 0 32 4 2
+// @hydro-local bitw_write_bits take u32 bitpack.hydro 71 1 2 0 4 6
+// @hydro-local bitw_write_bits mask u64 bitpack.hydro 75 0 0 40 8 2
+// @hydro-local bitw_write_bits chunk u8 bitpack.hydro 76 0 0 48 1 2
+// @loc bitpack.hydro:48
 align 4
 bitw_write_bits:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
@@ -143,6 +255,7 @@ bitw_write_bits:
             t0 := a2
             t0:32 := t0:32
             mem64[stack + frame.l2] = t0
+        // @loc bitpack.hydro:49
             t0 = mem64[stack + frame.l2]
             if t0 == 0 then
                 goto .L1
@@ -156,24 +269,30 @@ bitw_write_bits:
                 goto .L0
             end
             .L1:
+        // @loc bitpack.hydro:50
             t0 = 1
             mem8[r_s0 + 25] = t0
+        // @loc bitpack.hydro:51
             t0 = 0
             r0 := t0
             goto .ret
             .L0:
+        // @loc bitpack.hydro:53
             t0 = mem64[r_s0 + 16]
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s0 + 8]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
+        // @loc bitpack.hydro:54
             t0 = 1
             mem8[r_s0 + 25] = t0
+        // @loc bitpack.hydro:55
             t0 = 0
             r0 := t0
             goto .ret
             end
+        // @loc bitpack.hydro:57
             t0 = mem64[r_s0 + 8]
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s0 + 16]
@@ -181,8 +300,10 @@ bitw_write_bits:
             t0 = mem64[stack + frame.e0]
             t0 -= t1
             mem64[stack + frame.l3] = t0
+        // @loc bitpack.hydro:58
             t0 = mem64[stack + frame.l3]
             if t0 <=u 8 then
+        // @loc bitpack.hydro:59
             t0 = mem64[stack + frame.l3]
             t0 <<= 3
             mem64[stack + frame.e0] = t0
@@ -191,34 +312,46 @@ bitw_write_bits:
             t0 = mem64[stack + frame.e0]
             t0 -= t1
             mem64[stack + frame.l4] = t0
+        // @loc bitpack.hydro:60
             t0 = mem64[stack + frame.l2]
             t1 = mem64[stack + frame.l4]
             if t0 >u t1 then
+        // @loc bitpack.hydro:61
             t0 = 1
             mem8[r_s0 + 25] = t0
+        // @loc bitpack.hydro:62
             t0 = 0
             r0 := t0
             goto .ret
             end
             end
+        // @loc bitpack.hydro:66
             r_s4 = mem64[stack + frame.l1]
+        // @loc bitpack.hydro:67
             r_s3 = mem64[stack + frame.l2]
+        // @loc bitpack.hydro:68
             .L2:
             if r_s3 <=u 0 then
                 goto .L3
             end
+        // @loc bitpack.hydro:69
             t0 = mem8[r_s0 + 24]
             t0:32 := t0:32
             r_s1 := t0
+        // @loc bitpack.hydro:70
             t0 = 8
             t0 -= r_s1
             t0:32 := t0:32
             mem64[stack + frame.l8] = t0
+        // @loc bitpack.hydro:71
             r_s2 := r_s3
+        // @loc bitpack.hydro:72
             t0 = mem64[stack + frame.l8]
             if r_s2 >u t0 then
+        // @loc bitpack.hydro:73
             r_s2 = mem64[stack + frame.l8]
             end
+        // @loc bitpack.hydro:75
             t0 = 1
             mem64[stack + frame.e0] = t0
             t0 := r_s2
@@ -250,12 +383,15 @@ bitw_write_bits:
             end
             t0 -= 1
             mem64[stack + frame.l10] = t0
+        // @loc bitpack.hydro:76
             t0 := r_s4
             t1 = mem64[stack + frame.l10]
             t0 &= t1
             t0 = zext8(t0)
             mem64[stack + frame.l11] = t0
+        // @loc bitpack.hydro:77
             if r_s1 == 0 then
+        // @loc bitpack.hydro:78
             t0 = mem64[r_s0]
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s0 + 16]
@@ -266,6 +402,7 @@ bitw_write_bits:
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
             else
+        // @loc bitpack.hydro:80
             t0 = mem64[r_s0]
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s0 + 16]
@@ -312,6 +449,7 @@ bitw_write_bits:
             t1 = mem64[stack + frame.e0]
             mem8[t1] = t0
             end
+        // @loc bitpack.hydro:82
             t0 := r_s4
             mem64[stack + frame.e0] = t0
             t0 := r_s2
@@ -342,27 +480,34 @@ bitw_write_bits:
                 t0 >>= 1
             end
             r_s4 := t0
+        // @loc bitpack.hydro:83
             t0 := r_s3
             t0 -= r_s2
             t0:32 := t0:32
             r_s3 := t0
+        // @loc bitpack.hydro:84
             t0 := r_s1
             t0 += r_s2
             t0:32 := t0:32
             r_s1 := t0
+        // @loc bitpack.hydro:85
             if r_s1 == 8 then
+        // @loc bitpack.hydro:86
             t0 = mem64[r_s0 + 16]
             t0 += 1
             mem64[r_s0 + 16] = t0
+        // @loc bitpack.hydro:87
             t0 = 0
             mem8[r_s0 + 24] = t0
             else
+        // @loc bitpack.hydro:89
             t0 := r_s1
             t0 = zext8(t0)
             mem8[r_s0 + 24] = t0
             end
             goto .L2
             .L3:
+        // @loc bitpack.hydro:92
             t0 = 1
             r0 := t0
         .ret:
@@ -370,23 +515,30 @@ bitw_write_bits:
         ret
     end
 
+// @hydro-local bitw_align_byte w *BitWriter bitpack.hydro 95 1 0 0 8 7
+// @hydro-local bitw_align_byte pad_bits u32 bitpack.hydro 100 1 1 0 4 6
+// @loc bitpack.hydro:95
 align 4
 bitw_align_byte:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1
         frame save abi.lr, abi.s0, abi.s1, locals(e0: u64), align 16
             r_s0 := a0
+        // @loc bitpack.hydro:96
             t0 = mem8[r_s0 + 25]
             if t0 ~= 0 then
+        // @loc bitpack.hydro:97
             t0 = 0
             r0 := t0
             goto .ret
             end
+        // @loc bitpack.hydro:99
             t0 = mem8[r_s0 + 24]
             if t0 ~= 0 then
+        // @loc bitpack.hydro:100
             t0 = 8
             mem64[stack + frame.e0] = t0
             t0 = mem8[r_s0 + 24]
@@ -396,12 +548,14 @@ bitw_align_byte:
             t0 -= t1
             t0:32 := t0:32
             r_s1 := t0
+        // @loc bitpack.hydro:101
             a0 := r_s0
             a1 = 0
             a2 := r_s1
             invoke bitw_write_bits
             goto .ret
             end
+        // @loc bitpack.hydro:103
             t0 = 1
             r0 := t0
         .ret:
@@ -409,22 +563,27 @@ bitw_align_byte:
         ret
     end
 
+// @hydro-local bitw_bytes_written w const*BitWriter bitpack.hydro 106 1 0 0 8 7
+// @loc bitpack.hydro:106
 align 4
 bitw_bytes_written:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0
         frame save abi.s0, align 16
             r_s0 := a0
+        // @loc bitpack.hydro:107
             t0 = mem8[r_s0 + 24]
             if t0 ~= 0 then
+        // @loc bitpack.hydro:108
             t0 = mem64[r_s0 + 16]
             t0 += 1
             r0 := t0
             goto .ret
             end
+        // @loc bitpack.hydro:110
             t0 = mem64[r_s0 + 16]
             r0 := t0
         .ret:
@@ -432,31 +591,43 @@ bitw_bytes_written:
         ret
     end
 
+// @hydro-local bitw_write_varint w *BitWriter bitpack.hydro 113 1 2 0 8 7
+// @hydro-local bitw_write_varint val u64 bitpack.hydro 113 1 3 0 8 7
+// @hydro-local bitw_write_varint v u64 bitpack.hydro 114 1 0 0 8 6
+// @hydro-local bitw_write_varint b u64 bitpack.hydro 116 1 1 0 8 6
+// @loc bitpack.hydro:113
 align 4
 bitw_write_varint:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
         frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, align 16
             r_s2 := a0
             r_s3 := a1
+        // @loc bitpack.hydro:114
             r_s0 := r_s3
+        // @loc bitpack.hydro:115
             .L4:
+        // @loc bitpack.hydro:116
             t0 := r_s0
             t1 = 127
             t0 &= t1
             r_s1 := t0
+        // @loc bitpack.hydro:117
             t0 := r_s0
             t0 >>= 7
             r_s0 := t0
+        // @loc bitpack.hydro:118
             if r_s0 ~= 0 then
+        // @loc bitpack.hydro:119
             t0 := r_s1
             t1 = 128
             t0 |= t1
             r_s1 := t0
             end
+        // @loc bitpack.hydro:121
             a0 := r_s2
             a1 := r_s1
             a2 = 8
@@ -465,17 +636,21 @@ bitw_write_varint:
             if t0 ~= 0 then
                 goto .L6
             end
+        // @loc bitpack.hydro:122
             t0 = 0
             r0 := t0
             goto .ret
             .L6:
+        // @loc bitpack.hydro:124
             if r_s0 == 0 then
+        // @loc bitpack.hydro:125
             t0 = 1
             r0 := t0
             goto .ret
             end
             goto .L4
             .L5:
+        // @loc bitpack.hydro:128
             t0 = 1
             r0 := t0
         .ret:
@@ -483,10 +658,14 @@ bitw_write_varint:
         ret
     end
 
+// @hydro-local bitr_init r *BitReader bitpack.hydro 131 1 0 0 8 7
+// @hydro-local bitr_init buf const*u8 bitpack.hydro 131 1 1 0 8 7
+// @hydro-local bitr_init len usize bitpack.hydro 131 1 2 0 8 7
+// @loc bitpack.hydro:131
 align 4
 bitr_init:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
@@ -494,14 +673,19 @@ bitr_init:
             r_s0 := a0
             r_s1 := a1
             r_s2 := a2
+        // @loc bitpack.hydro:132
             t0 := r_s1
             mem64[r_s0] = t0
+        // @loc bitpack.hydro:133
             t0 := r_s2
             mem64[r_s0 + 8] = t0
+        // @loc bitpack.hydro:134
             t0 = 0
             mem64[r_s0 + 16] = t0
+        // @loc bitpack.hydro:135
             t0 = 0
             mem8[r_s0 + 24] = t0
+        // @loc bitpack.hydro:136
             t0 = 0
             mem8[r_s0 + 25] = t0
         .ret:
@@ -509,15 +693,19 @@ bitr_init:
         ret
     end
 
+// @hydro-local bitr_bits_remaining r const*BitReader bitpack.hydro 139 1 0 0 8 7
+// @hydro-local bitr_bits_remaining rem_bytes usize bitpack.hydro 143 1 1 0 8 6
+// @loc bitpack.hydro:139
 align 4
 bitr_bits_remaining:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1
         frame save abi.s0, abi.s1, locals(e0: u64), align 16
             r_s0 := a0
+        // @loc bitpack.hydro:140
             t0 = mem8[r_s0 + 25]
             if t0 ~= 0 then
                 goto .L8
@@ -531,10 +719,12 @@ bitr_bits_remaining:
                 goto .L7
             end
             .L8:
+        // @loc bitpack.hydro:141
             t0 = 0
             r0 := t0
             goto .ret
             .L7:
+        // @loc bitpack.hydro:143
             t0 = mem64[r_s0 + 8]
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s0 + 16]
@@ -542,12 +732,15 @@ bitr_bits_remaining:
             t0 = mem64[stack + frame.e0]
             t0 -= t1
             r_s1 := t0
+        // @loc bitpack.hydro:144
             movi @t0, 2305843009213693951
             if r_s1 >=u t0 then
+        // @loc bitpack.hydro:145
             movi @t0, 18446744073709551615
             r0 := t0
             goto .ret
             end
+        // @loc bitpack.hydro:147
             t0 := r_s1
             t0 <<= 3
             mem64[stack + frame.e0] = t0
@@ -561,10 +754,24 @@ bitr_bits_remaining:
         ret
     end
 
+// @hydro-local bitr_read_bits r *BitReader bitpack.hydro 150 1 0 0 8 7
+// @hydro-local bitr_read_bits nbits u32 bitpack.hydro 150 0 0 0 4 3
+// @hydro-local bitr_read_bits rem_bytes usize bitpack.hydro 159 0 0 8 8 2
+// @hydro-local bitr_read_bits rem_bits usize bitpack.hydro 161 0 0 16 8 2
+// @hydro-local bitr_read_bits out u64 bitpack.hydro 168 0 0 24 8 2
+// @hydro-local bitr_read_bits shift u32 bitpack.hydro 169 1 4 0 4 6
+// @hydro-local bitr_read_bits rem u32 bitpack.hydro 170 1 3 0 4 6
+// @hydro-local bitr_read_bits bp u32 bitpack.hydro 172 1 1 0 4 6
+// @hydro-local bitr_read_bits avail u32 bitpack.hydro 173 0 0 32 4 2
+// @hydro-local bitr_read_bits take u32 bitpack.hydro 174 1 2 0 4 6
+// @hydro-local bitr_read_bits mask u64 bitpack.hydro 178 0 0 40 8 2
+// @hydro-local bitr_read_bits b u8 bitpack.hydro 179 0 0 48 1 2
+// @hydro-local bitr_read_bits chunk u64 bitpack.hydro 180 0 0 56 8 2
+// @loc bitpack.hydro:150
 align 4
 bitr_read_bits:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
@@ -573,6 +780,7 @@ bitr_read_bits:
             t0 := a1
             t0:32 := t0:32
             mem64[stack + frame.l1] = t0
+        // @loc bitpack.hydro:151
             t0 = mem64[stack + frame.l1]
             if t0 == 0 then
                 goto .L10
@@ -586,8 +794,10 @@ bitr_read_bits:
                 goto .L9
             end
             .L10:
+        // @loc bitpack.hydro:152
             t0 = 1
             mem8[r_s0 + 25] = t0
+        // @loc bitpack.hydro:153
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -595,14 +805,17 @@ bitr_read_bits:
             r0 = mem64[stack + frame.e0]
             goto .ret
             .L9:
+        // @loc bitpack.hydro:155
             t0 = mem64[r_s0 + 16]
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s0 + 8]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >=u t1 then
+        // @loc bitpack.hydro:156
             t0 = 1
             mem8[r_s0 + 25] = t0
+        // @loc bitpack.hydro:157
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -610,6 +823,7 @@ bitr_read_bits:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
+        // @loc bitpack.hydro:159
             t0 = mem64[r_s0 + 8]
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s0 + 16]
@@ -617,8 +831,10 @@ bitr_read_bits:
             t0 = mem64[stack + frame.e0]
             t0 -= t1
             mem64[stack + frame.l2] = t0
+        // @loc bitpack.hydro:160
             t0 = mem64[stack + frame.l2]
             if t0 <=u 8 then
+        // @loc bitpack.hydro:161
             t0 = mem64[stack + frame.l2]
             t0 <<= 3
             mem64[stack + frame.e0] = t0
@@ -627,11 +843,14 @@ bitr_read_bits:
             t0 = mem64[stack + frame.e0]
             t0 -= t1
             mem64[stack + frame.l3] = t0
+        // @loc bitpack.hydro:162
             t0 = mem64[stack + frame.l1]
             t1 = mem64[stack + frame.l3]
             if t0 >u t1 then
+        // @loc bitpack.hydro:163
             t0 = 1
             mem8[r_s0 + 25] = t0
+        // @loc bitpack.hydro:164
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -640,26 +859,36 @@ bitr_read_bits:
             goto .ret
             end
             end
+        // @loc bitpack.hydro:168
             t0 = 0
             mem64[stack + frame.l4] = t0
+        // @loc bitpack.hydro:169
             r_s4 = 0
+        // @loc bitpack.hydro:170
             r_s3 = mem64[stack + frame.l1]
+        // @loc bitpack.hydro:171
             .L11:
             if r_s3 <=u 0 then
                 goto .L12
             end
+        // @loc bitpack.hydro:172
             t0 = mem8[r_s0 + 24]
             t0:32 := t0:32
             r_s1 := t0
+        // @loc bitpack.hydro:173
             t0 = 8
             t0 -= r_s1
             t0:32 := t0:32
             mem64[stack + frame.l8] = t0
+        // @loc bitpack.hydro:174
             r_s2 := r_s3
+        // @loc bitpack.hydro:175
             t0 = mem64[stack + frame.l8]
             if r_s2 >u t0 then
+        // @loc bitpack.hydro:176
             r_s2 = mem64[stack + frame.l8]
             end
+        // @loc bitpack.hydro:178
             t0 = 1
             mem64[stack + frame.e0] = t0
             t0 := r_s2
@@ -691,6 +920,7 @@ bitr_read_bits:
             end
             t0 -= 1
             mem64[stack + frame.l10] = t0
+        // @loc bitpack.hydro:179
             t0 = mem64[r_s0]
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s0 + 16]
@@ -698,6 +928,7 @@ bitr_read_bits:
             t0 += t1
             t0 = mem8[t0]
             mem64[stack + frame.l11] = t0
+        // @loc bitpack.hydro:180
             t0 = mem64[stack + frame.l11]
             mem64[stack + frame.e0] = t0
             t0 := r_s1
@@ -728,6 +959,7 @@ bitr_read_bits:
             t1 = mem64[stack + frame.l10]
             t0 &= t1
             mem64[stack + frame.l12] = t0
+        // @loc bitpack.hydro:181
             t0 = mem64[stack + frame.l4]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l12]
@@ -763,31 +995,39 @@ bitr_read_bits:
             t0 = mem64[stack + frame.e0]
             t0 |= t1
             mem64[stack + frame.l4] = t0
+        // @loc bitpack.hydro:182
             t0 := r_s4
             t0 += r_s2
             t0:32 := t0:32
             r_s4 := t0
+        // @loc bitpack.hydro:183
             t0 := r_s3
             t0 -= r_s2
             t0:32 := t0:32
             r_s3 := t0
+        // @loc bitpack.hydro:184
             t0 := r_s1
             t0 += r_s2
             t0:32 := t0:32
             r_s1 := t0
+        // @loc bitpack.hydro:185
             if r_s1 == 8 then
+        // @loc bitpack.hydro:186
             t0 = mem64[r_s0 + 16]
             t0 += 1
             mem64[r_s0 + 16] = t0
+        // @loc bitpack.hydro:187
             t0 = 0
             mem8[r_s0 + 24] = t0
             else
+        // @loc bitpack.hydro:189
             t0 := r_s1
             t0 = zext8(t0)
             mem8[r_s0 + 24] = t0
             end
             goto .L11
             .L12:
+        // @loc bitpack.hydro:192
             t0 = mem64[stack + frame.l4]
             mem64[stack + frame.e0] = t0
             t0 = 1
@@ -798,23 +1038,31 @@ bitr_read_bits:
         ret
     end
 
+// @hydro-local bitr_align_byte r *BitReader bitpack.hydro 195 1 0 0 8 7
+// @hydro-local bitr_align_byte skip_bits u32 bitpack.hydro 200 1 1 0 4 6
+// @hydro-local bitr_align_byte ok bool bitpack.hydro 201 1 2 0 1 6
+// @loc bitpack.hydro:195
 align 4
 bitr_align_byte:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
         frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(e0: u64), align 16
             r_s0 := a0
+        // @loc bitpack.hydro:196
             t0 = mem8[r_s0 + 25]
             if t0 ~= 0 then
+        // @loc bitpack.hydro:197
             t0 = 0
             r0 := t0
             goto .ret
             end
+        // @loc bitpack.hydro:199
             t0 = mem8[r_s0 + 24]
             if t0 ~= 0 then
+        // @loc bitpack.hydro:200
             t0 = 8
             mem64[stack + frame.e0] = t0
             t0 = mem8[r_s0 + 24]
@@ -824,14 +1072,17 @@ bitr_align_byte:
             t0 -= t1
             t0:32 := t0:32
             r_s1 := t0
+        // @loc bitpack.hydro:201
             a0 := r_s0
             a1 := r_s1
             invoke bitr_read_bits
             r_s2 := r1
+        // @loc bitpack.hydro:202
             t0 := r_s2
             r0 := t0
             goto .ret
             end
+        // @loc bitpack.hydro:204
             t0 = 1
             r0 := t0
         .ret:
@@ -839,31 +1090,45 @@ bitr_align_byte:
         ret
     end
 
+// @hydro-local bitr_read_varint r *BitReader bitpack.hydro 207 1 4 0 8 7
+// @hydro-local bitr_read_varint result u64 bitpack.hydro 208 1 2 0 8 6
+// @hydro-local bitr_read_varint shift u32 bitpack.hydro 209 1 3 0 4 6
+// @hydro-local bitr_read_varint idx u32 bitpack.hydro 210 1 0 0 4 6
+// @hydro-local bitr_read_varint b u64 bitpack.hydro 212 1 1 0 8 6
+// @hydro-local bitr_read_varint ok bool bitpack.hydro 212 0 0 0 1 2
+// @loc bitpack.hydro:207
 align 4
 bitr_read_varint:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
         frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l5: u64, e0: u64, e1: u64), align 16
             r_s4 := a0
+        // @loc bitpack.hydro:208
             r_s2 = 0
+        // @loc bitpack.hydro:209
             r_s3 = 0
+        // @loc bitpack.hydro:210
             r_s0 = 0
+        // @loc bitpack.hydro:211
             .L13:
             if r_s0 >=u 10 then
                 goto .L14
             end
+        // @loc bitpack.hydro:212
             a0 := r_s4
             a1 = 8
             invoke bitr_read_bits
             r_s1 := r0
             mem64[stack + frame.l5] = r1
+        // @loc bitpack.hydro:213
             t0 = mem64[stack + frame.l5]
             if t0 ~= 0 then
                 goto .L15
             end
+        // @loc bitpack.hydro:214
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -871,14 +1136,17 @@ bitr_read_varint:
             r0 = mem64[stack + frame.e0]
             goto .ret
             .L15:
+        // @loc bitpack.hydro:216
             if r_s0 ~= 9 then
                 goto .L16
             end
             if r_s1 <=u 1 then
                 goto .L16
             end
+        // @loc bitpack.hydro:217
             t0 = 1
             mem8[r_s4 + 25] = t0
+        // @loc bitpack.hydro:218
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -886,6 +1154,7 @@ bitr_read_varint:
             r0 = mem64[stack + frame.e0]
             goto .ret
             .L16:
+        // @loc bitpack.hydro:220
             t0 := r_s2
             mem64[stack + frame.e0] = t0
             t0 := r_s1
@@ -923,10 +1192,12 @@ bitr_read_varint:
             t0 = mem64[stack + frame.e0]
             t0 |= t1
             r_s2 := t0
+        // @loc bitpack.hydro:221
             t0 := r_s1
             t1 = 128
             t0 &= t1
             if t0 == 0 then
+        // @loc bitpack.hydro:222
             t0 := r_s2
             mem64[stack + frame.e0] = t0
             t0 = 1
@@ -934,18 +1205,22 @@ bitr_read_varint:
             r0 = mem64[stack + frame.e0]
             goto .ret
             end
+        // @loc bitpack.hydro:224
             t0 := r_s3
             t0 += 7
             t0:32 := t0:32
             r_s3 := t0
+        // @loc bitpack.hydro:225
             t0 := r_s0
             t0 += 1
             t0:32 := t0:32
             r_s0 := t0
             goto .L13
             .L14:
+        // @loc bitpack.hydro:227
             t0 = 1
             mem8[r_s4 + 25] = t0
+        // @loc bitpack.hydro:228
             t0 = 0
             mem64[stack + frame.e0] = t0
             t0 = 0

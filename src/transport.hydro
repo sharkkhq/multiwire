@@ -630,7 +630,12 @@ export function mwr_hs_init(ns: *noise.NoiseState, pattern: u32, is_initiator: u
 end
 
 export function mwr_hs_write(ns: *noise.NoiseState, payload: *const u8, payload_len: usize, out: *u8, out_cap: usize): (usize, i32)
-    local written: usize, ok: bool = noise.write_message(ns, payload, payload_len, out, out_cap)
+    local mp: noise.MessageParams
+    mp.src = payload as u64
+    mp.src_len = payload_len as u64
+    mp.dst = out as u64
+    mp.dst_cap = out_cap as u64
+    local written: usize, ok: bool = noise.write_message(ns, &mp)
     if not ok then
         return 0, MWR_ERR_STATE
     end
@@ -638,7 +643,12 @@ export function mwr_hs_write(ns: *noise.NoiseState, payload: *const u8, payload_
 end
 
 export function mwr_hs_read(ns: *noise.NoiseState, msg: *const u8, msg_len: usize, out: *u8, out_cap: usize): (usize, i32)
-    local written: usize, ok: bool = noise.read_message(ns, msg, msg_len, out, out_cap)
+    local mp: noise.MessageParams
+    mp.src = msg as u64
+    mp.src_len = msg_len as u64
+    mp.dst = out as u64
+    mp.dst_cap = out_cap as u64
+    local written: usize, ok: bool = noise.read_message(ns, &mp)
     if not ok then
         return 0, MWR_ERR_AUTH
     end

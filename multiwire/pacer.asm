@@ -35,52 +35,111 @@ assert MwrCongestionState.loss_epoch_seq == 40
 assert MwrCongestionState.loss_count_win == 44
 
 // hydro: function mwr_pacer_init(st: *MwrCongestionState, now_us: u64, init_rate_bps: u32)
+if_abi win64_x64
+    contract mwr_pacer_init
+        inputs    abi.arg0, abi.arg1, abi.arg2
+        outputs   none
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract mwr_pacer_init
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   none
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
 end
+end
 // hydro: function mwr_pacer_can_send(st: *const MwrCongestionState, now_us: u64, pkt_bytes: u32): bool
+if_abi win64_x64
+    contract mwr_pacer_can_send
+        inputs    abi.arg0, abi.arg1, abi.arg2
+        outputs   abi.ret0
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract mwr_pacer_can_send
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   abi.ret0
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
 end
+end
 // hydro: function mwr_pacer_on_send(st: *MwrCongestionState, now_us: u64, pkt_bytes: u32)
+if_abi win64_x64
+    contract mwr_pacer_on_send
+        inputs    abi.arg0, abi.arg1, abi.arg2
+        outputs   none
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract mwr_pacer_on_send
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   none
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
 end
+end
 // hydro: function mwr_pacer_on_ack(st: *MwrCongestionState, acked_bytes: u32, raw_rtt_us: u32, dt_us: u32, tx_delay_us16: u16)
+if_abi win64_x64
+    contract mwr_pacer_on_ack
+        inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+        outputs   none
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract mwr_pacer_on_ack
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
     outputs   none
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
 end
+end
 // hydro: function mwr_pacer_on_loss(st: *MwrCongestionState, pkt_seq: u32, highest_sent_seq: u32, lost_bytes: u32)
+if_abi win64_x64
+    contract mwr_pacer_on_loss
+        inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+        outputs   none
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract mwr_pacer_on_loss
     inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
     outputs   none
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
 end
+end
 // hydro: function mwr_pacer_rto_us(st: *const MwrCongestionState): u32
+if_abi win64_x64
+    contract mwr_pacer_rto_us
+        inputs    abi.arg0
+        outputs   abi.ret0
+        clobbers  abi.volatile_gp, flags
+        stack_net 0
+    end
+else
 contract mwr_pacer_rto_us
     inputs    abi.arg0
     outputs   abi.ret0
     clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
 end
+end
 region text
+// @hydro-local mwr_pacer_init st *MwrCongestionState pacer.hydro 44 1 0 0 8 7
+// @hydro-local mwr_pacer_init now_us u64 pacer.hydro 44 1 2 0 8 7
+// @hydro-local mwr_pacer_init init_rate_bps u32 pacer.hydro 44 1 3 0 4 7
+// @hydro-local mwr_pacer_init rate u32 pacer.hydro 45 1 1 0 4 6
+// @loc pacer.hydro:44
 align 4
 mwr_pacer_init:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
@@ -89,35 +148,51 @@ mwr_pacer_init:
             r_s2 := a1
             r_s3 := a2
             r_s3:32 := r_s3:32
+        // @loc pacer.hydro:45
             r_s1 := r_s3
+        // @loc pacer.hydro:46
             t0 = 32768
             if r_s1 <u t0 then
+        // @loc pacer.hydro:47
             r_s1 = 32768
             end
+        // @loc pacer.hydro:49
             movi @t0, 10485760
             if r_s1 >u t0 then
+        // @loc pacer.hydro:50
             movi @r_s1, 10485760
             end
+        // @loc pacer.hydro:52
             t0 = 12000
             mem32[r_s0] = t0
+        // @loc pacer.hydro:53
             movi @t0, 262144
             mem32[r_s0 + 4] = t0
+        // @loc pacer.hydro:54
             t0 = 0
             mem32[r_s0 + 8] = t0
+        // @loc pacer.hydro:55
             t0 := r_s1
             mem32[r_s0 + 12] = t0
+        // @loc pacer.hydro:56
             t0 = 0
             mem32[r_s0 + 16] = t0
+        // @loc pacer.hydro:57
             t0 = 0
             mem32[r_s0 + 20] = t0
+        // @loc pacer.hydro:58
             t0 = 0
             mem32[r_s0 + 24] = t0
+        // @loc pacer.hydro:59
             t0 := r_s1
             mem32[r_s0 + 28] = t0
+        // @loc pacer.hydro:60
             t0 := r_s2
             mem64[r_s0 + 32] = t0
+        // @loc pacer.hydro:61
             t0 = 0
             mem32[r_s0 + 40] = t0
+        // @loc pacer.hydro:62
             t0 = 0
             mem32[r_s0 + 44] = t0
         .ret:
@@ -125,10 +200,15 @@ mwr_pacer_init:
         ret
     end
 
+// @hydro-local mwr_pacer_can_send st const*MwrCongestionState pacer.hydro 65 1 0 0 8 7
+// @hydro-local mwr_pacer_can_send now_us u64 pacer.hydro 65 1 1 0 8 7
+// @hydro-local mwr_pacer_can_send pkt_bytes u32 pacer.hydro 65 1 2 0 4 7
+// @hydro-local mwr_pacer_can_send proj u64 pacer.hydro 69 1 3 0 8 6
+// @loc pacer.hydro:65
 align 4
 mwr_pacer_can_send:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
@@ -137,12 +217,15 @@ mwr_pacer_can_send:
             r_s1 := a1
             r_s2 := a2
             r_s2:32 := r_s2:32
+        // @loc pacer.hydro:66
             t0 = mem64[r_s0 + 32]
             if r_s1 <u t0 then
+        // @loc pacer.hydro:67
             t0 = 0
             r0 := t0
             goto .ret
             end
+        // @loc pacer.hydro:69
             t0 = mem32[r_s0 + 8]
             mem64[stack + frame.e0] = t0
             t0 := r_s2
@@ -150,12 +233,15 @@ mwr_pacer_can_send:
             t0 = mem64[stack + frame.e0]
             t0 += t1
             r_s3 := t0
+        // @loc pacer.hydro:70
             t0 = mem32[r_s0]
             if r_s3 >u t0 then
+        // @loc pacer.hydro:71
             t0 = 0
             r0 := t0
             goto .ret
             end
+        // @loc pacer.hydro:73
             t0 = 1
             r0 := t0
         .ret:
@@ -163,10 +249,18 @@ mwr_pacer_can_send:
         ret
     end
 
+// @hydro-local mwr_pacer_on_send st *MwrCongestionState pacer.hydro 76 1 0 0 8 7
+// @hydro-local mwr_pacer_on_send now_us u64 pacer.hydro 76 0 0 0 8 3
+// @hydro-local mwr_pacer_on_send pkt_bytes u32 pacer.hydro 76 1 4 0 4 7
+// @hydro-local mwr_pacer_on_send inf u64 pacer.hydro 77 1 1 0 8 6
+// @hydro-local mwr_pacer_on_send rate u64 pacer.hydro 83 1 2 0 8 6
+// @hydro-local mwr_pacer_on_send dur_us u64 pacer.hydro 87 0 0 8 8 2
+// @hydro-local mwr_pacer_on_send base_us u64 pacer.hydro 88 1 3 0 8 6
+// @loc pacer.hydro:76
 align 4
 mwr_pacer_on_send:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
@@ -175,6 +269,7 @@ mwr_pacer_on_send:
             mem64[stack + frame.l1] = a1
             r_s4 := a2
             r_s4:32 := r_s4:32
+        // @loc pacer.hydro:77
             t0 = mem32[r_s0 + 8]
             mem64[stack + frame.e0] = t0
             t0 := r_s4
@@ -182,20 +277,27 @@ mwr_pacer_on_send:
             t0 = mem64[stack + frame.e0]
             t0 += t1
             r_s1 := t0
+        // @loc pacer.hydro:78
             movi @t0, 2147483647
             if r_s1 >u t0 then
+        // @loc pacer.hydro:79
             movi @r_s1, 2147483647
             end
+        // @loc pacer.hydro:81
             t0 := r_s1
             t0:32 := t0:32
             mem32[r_s0 + 8] = t0
+        // @loc pacer.hydro:83
             t0 = mem32[r_s0 + 12]
             r_s2 := t0
+        // @loc pacer.hydro:84
             t0 = 32768
             if r_s2 <u t0 then
+        // @loc pacer.hydro:85
             t0 = 32768
             r_s2 := t0
             end
+        // @loc pacer.hydro:87
             t0 := r_s4
             movi @t1, 1000000
             t0 *= t1
@@ -213,12 +315,16 @@ mwr_pacer_on_send:
                 end
             end
             mem64[stack + frame.l5] = t0
+        // @loc pacer.hydro:88
             r_s3 = mem64[stack + frame.l1]
+        // @loc pacer.hydro:89
             t0 = mem64[r_s0 + 32]
             if t0 >u r_s3 then
+        // @loc pacer.hydro:90
             t0 = mem64[r_s0 + 32]
             r_s3 := t0
             end
+        // @loc pacer.hydro:92
             t0 := r_s3
             t1 = mem64[stack + frame.l5]
             t0 += t1
@@ -228,14 +334,41 @@ mwr_pacer_on_send:
         ret
     end
 
+// @hydro-local mwr_pacer_on_ack st *MwrCongestionState pacer.hydro 95 1 0 0 8 7
+// @hydro-local mwr_pacer_on_ack acked_bytes u32 pacer.hydro 95 1 2 0 4 7
+// @hydro-local mwr_pacer_on_ack raw_rtt_us u32 pacer.hydro 95 0 0 0 4 3
+// @hydro-local mwr_pacer_on_ack dt_us u32 pacer.hydro 95 0 0 8 4 3
+// @hydro-local mwr_pacer_on_ack tx_delay_us16 u16 pacer.hydro 95 0 0 16 2 3
+// @hydro-local mwr_pacer_on_ack raw_rtt u32 pacer.hydro 104 1 3 0 4 6
+// @hydro-local mwr_pacer_on_ack dwell_us u32 pacer.hydro 112 0 0 24 4 2
+// @hydro-local mwr_pacer_on_ack rtt u32 pacer.hydro 113 1 1 0 4 6
+// @hydro-local mwr_pacer_on_ack adj u32 pacer.hydro 115 0 0 32 4 2
+// @hydro-local mwr_pacer_on_ack diff u32 pacer.hydro 126 0 0 40 4 2
+// @hydro-local mwr_pacer_on_ack dt u64 pacer.hydro 142 0 0 48 8 2
+// @hydro-local mwr_pacer_on_ack sample_bps u64 pacer.hydro 146 0 0 56 8 2
+// @hydro-local mwr_pacer_on_ack pace u64 pacer.hydro 157 1 4 0 8 6
+// @hydro-local mwr_pacer_on_ack nw u64 pacer.hydro 168 0 0 64 8 2
+// @hydro-local mwr_pacer_on_ack denom u64 pacer.hydro 174 0 0 72 8 2
+// @hydro-local mwr_pacer_on_ack inc u64 pacer.hydro 178 0 0 80 8 2
+// @hydro-local mwr_pacer_on_ack nw u64 pacer.hydro 182 0 0 88 8 2
+// @loc pacer.hydro:95
 align 4
 mwr_pacer_on_ack:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+        if_abi win64_x64
+            mov @t0, [rsp + 40]
+        elseif_arch x86_64
+            mov @t0, r8
+        elseif_arch aarch64
+            mov @t0, x4
+        end
         frame save abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u64, l3: u64, l4: u64, l6: u64, l8: u64, l9: u64, l10: u64, l11: u64, l13: u64, l14: u64, l15: u64, l16: u64, e0: u64, e1: u64), align 16
+            t0 = zext16(t0)
+            mem64[stack + frame.l4] = t0
             r_s0 := a0
             r_s2 := a1
             r_s2:32 := r_s2:32
@@ -245,23 +378,27 @@ mwr_pacer_on_ack:
             t0 := a3
             t0:32 := t0:32
             mem64[stack + frame.l3] = t0
-            t0 := a4
-            t0 = zext16(t0)
-            mem64[stack + frame.l4] = t0
+        // @loc pacer.hydro:96
             t0 = mem32[r_s0 + 8]
             if r_s2 >=u t0 then
+        // @loc pacer.hydro:97
             t0 = 0
             mem32[r_s0 + 8] = t0
             else
+        // @loc pacer.hydro:99
             t0 = mem32[r_s0 + 8]
             t0 -= r_s2
             t0:32 := t0:32
             mem32[r_s0 + 8] = t0
             end
+        // @loc pacer.hydro:104
             r_s3 = mem64[stack + frame.l2]
+        // @loc pacer.hydro:105
             if r_s3 <u 1000 then
+        // @loc pacer.hydro:106
             r_s3 = 1000
             end
+        // @loc pacer.hydro:108
             t0 = mem32[r_s0 + 16]
             if t0 == 0 then
                 goto .L1
@@ -271,45 +408,59 @@ mwr_pacer_on_ack:
                 goto .L0
             end
             .L1:
+        // @loc pacer.hydro:109
             t0 := r_s3
             mem32[r_s0 + 16] = t0
             .L0:
+        // @loc pacer.hydro:112
             t0 = mem64[stack + frame.l4]
             t0:32 := t0:32
             t0 <<= 4
             t0:32 := t0:32
             mem64[stack + frame.l6] = t0
+        // @loc pacer.hydro:113
             t0 = mem32[r_s0 + 16]
             r_s1 := t0
+        // @loc pacer.hydro:114
             t0 = mem64[stack + frame.l6]
             if r_s3 >u t0 then
+        // @loc pacer.hydro:115
             t0 := r_s3
             t1 = mem64[stack + frame.l6]
             t0 -= t1
             t0:32 := t0:32
             mem64[stack + frame.l8] = t0
+        // @loc pacer.hydro:116
             t0 = mem64[stack + frame.l8]
             if t0 >u r_s1 then
+        // @loc pacer.hydro:117
             r_s1 = mem64[stack + frame.l8]
             end
             end
+        // @loc pacer.hydro:122
             t0 = mem32[r_s0 + 20]
             if t0 == 0 then
+        // @loc pacer.hydro:123
             t0 := r_s1
             mem32[r_s0 + 20] = t0
+        // @loc pacer.hydro:124
             t0 := r_s1
             t0 >>= 1
             mem32[r_s0 + 24] = t0
             else
+        // @loc pacer.hydro:126
             t0 = 0
             mem64[stack + frame.l9] = t0
+        // @loc pacer.hydro:127
             t0 = mem32[r_s0 + 20]
             if t0 >=u r_s1 then
+        // @loc pacer.hydro:128
             t0 = mem32[r_s0 + 20]
             t0 -= r_s1
             t0:32 := t0:32
             mem64[stack + frame.l9] = t0
             else
+        // @loc pacer.hydro:130
             t0 := r_s1
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s0 + 20]
@@ -319,6 +470,7 @@ mwr_pacer_on_ack:
             t0:32 := t0:32
             mem64[stack + frame.l9] = t0
             end
+        // @loc pacer.hydro:132
             t0 = mem32[r_s0 + 24]
             t1 = 3
             t0 *= t1
@@ -330,6 +482,7 @@ mwr_pacer_on_ack:
             t0 >>= 2
             t0:32 := t0:32
             mem32[r_s0 + 24] = t0
+        // @loc pacer.hydro:133
             t0 = mem32[r_s0 + 20]
             t1 = 7
             t0 *= t1
@@ -342,16 +495,22 @@ mwr_pacer_on_ack:
             t0:32 := t0:32
             mem32[r_s0 + 20] = t0
             end
+        // @loc pacer.hydro:137
             if r_s2 == 0 then
+        // @loc pacer.hydro:138
             goto .ret
             end
+        // @loc pacer.hydro:142
             t0 = mem64[stack + frame.l3]
             mem64[stack + frame.l10] = t0
+        // @loc pacer.hydro:143
             t0 = mem64[stack + frame.l10]
             if t0 <u 1000 then
+        // @loc pacer.hydro:144
             t0 = 1000
             mem64[stack + frame.l10] = t0
             end
+        // @loc pacer.hydro:146
             t0 := r_s2
             movi @t1, 1000000
             t0 *= t1
@@ -369,21 +528,26 @@ mwr_pacer_on_ack:
                 end
             end
             mem64[stack + frame.l11] = t0
+        // @loc pacer.hydro:147
             t0 = mem64[stack + frame.l11]
             mem64[stack + frame.e0] = t0
             movi @t0, 10485760
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 >u t1 then
+        // @loc pacer.hydro:148
             movi @t0, 10485760
             mem64[stack + frame.l11] = t0
             end
+        // @loc pacer.hydro:150
             t0 = mem32[r_s0 + 28]
             if t0 == 0 then
+        // @loc pacer.hydro:151
             t0 = mem64[stack + frame.l11]
             t0:32 := t0:32
             mem32[r_s0 + 28] = t0
             else
+        // @loc pacer.hydro:153
             t0 = mem32[r_s0 + 28]
             t1 = 7
             t0 *= t1
@@ -393,6 +557,7 @@ mwr_pacer_on_ack:
             t0:32 := t0:32
             mem32[r_s0 + 28] = t0
             end
+        // @loc pacer.hydro:157
             t0 = mem32[r_s0 + 28]
             t1 = 115
             t0 *= t1
@@ -410,25 +575,32 @@ mwr_pacer_on_ack:
                 end
             end
             r_s4 := t0
+        // @loc pacer.hydro:158
             t0 = 32768
             if r_s4 <u t0 then
+        // @loc pacer.hydro:159
             t0 = 32768
             r_s4 := t0
             end
+        // @loc pacer.hydro:161
             movi @t0, 10485760
             if r_s4 >u t0 then
+        // @loc pacer.hydro:162
             movi @t0, 10485760
             r_s4 := t0
             end
+        // @loc pacer.hydro:164
             t0 := r_s4
             t0:32 := t0:32
             mem32[r_s0 + 12] = t0
+        // @loc pacer.hydro:167
             t0 = mem32[r_s0]
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s0 + 4]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 <u t1 then
+        // @loc pacer.hydro:168
             t0 = mem32[r_s0]
             mem64[stack + frame.e0] = t0
             t0 := r_s2
@@ -436,23 +608,30 @@ mwr_pacer_on_ack:
             t0 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.l13] = t0
+        // @loc pacer.hydro:169
             t0 = mem64[stack + frame.l13]
             movi @t1, 1073741823
             if t0 >u t1 then
+        // @loc pacer.hydro:170
             movi @t0, 1073741823
             mem64[stack + frame.l13] = t0
             end
+        // @loc pacer.hydro:172
             t0 = mem64[stack + frame.l13]
             t0:32 := t0:32
             mem32[r_s0] = t0
             else
+        // @loc pacer.hydro:174
             t0 = mem32[r_s0]
             mem64[stack + frame.l14] = t0
+        // @loc pacer.hydro:175
             t0 = mem64[stack + frame.l14]
             if t0 == 0 then
+        // @loc pacer.hydro:176
             t0 = 4800
             mem64[stack + frame.l14] = t0
             end
+        // @loc pacer.hydro:178
             t0 := r_s2
             mem64[stack + frame.e0] = t0
             t0 = 1200
@@ -473,21 +652,27 @@ mwr_pacer_on_ack:
                 end
             end
             mem64[stack + frame.l15] = t0
+        // @loc pacer.hydro:179
             t0 = mem64[stack + frame.l15]
             if t0 == 0 then
+        // @loc pacer.hydro:180
             t0 = 1
             mem64[stack + frame.l15] = t0
             end
+        // @loc pacer.hydro:182
             t0 = mem32[r_s0]
             t1 = mem64[stack + frame.l15]
             t0 += t1
             mem64[stack + frame.l16] = t0
+        // @loc pacer.hydro:183
             t0 = mem64[stack + frame.l16]
             movi @t1, 1073741823
             if t0 >u t1 then
+        // @loc pacer.hydro:184
             movi @t0, 1073741823
             mem64[stack + frame.l16] = t0
             end
+        // @loc pacer.hydro:186
             t0 = mem64[stack + frame.l16]
             t0:32 := t0:32
             mem32[r_s0] = t0
@@ -497,10 +682,19 @@ mwr_pacer_on_ack:
         ret
     end
 
+// @hydro-local mwr_pacer_on_loss st *MwrCongestionState pacer.hydro 190 1 0 0 8 7
+// @hydro-local mwr_pacer_on_loss pkt_seq u32 pacer.hydro 190 1 4 0 4 7
+// @hydro-local mwr_pacer_on_loss highest_sent_seq u32 pacer.hydro 190 0 0 0 4 3
+// @hydro-local mwr_pacer_on_loss lost_bytes u32 pacer.hydro 190 1 3 0 4 7
+// @hydro-local mwr_pacer_on_loss first_loss bool pacer.hydro 196 0 0 8 1 2
+// @hydro-local mwr_pacer_on_loss seq_diff i32 pacer.hydro 204 0 0 16 4 2
+// @hydro-local mwr_pacer_on_loss rtt_use u64 pacer.hydro 207 1 2 0 8 6
+// @hydro-local mwr_pacer_on_loss bdp u64 pacer.hydro 211 1 1 0 8 6
+// @loc pacer.hydro:190
 align 4
 mwr_pacer_on_loss:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
@@ -513,16 +707,20 @@ mwr_pacer_on_loss:
             mem64[stack + frame.l2] = t0
             r_s3 := a3
             r_s3:32 := r_s3:32
+        // @loc pacer.hydro:191
             t0 = mem32[r_s0 + 8]
             if r_s3 >=u t0 then
+        // @loc pacer.hydro:192
             t0 = 0
             mem32[r_s0 + 8] = t0
             else
+        // @loc pacer.hydro:194
             t0 = mem32[r_s0 + 8]
             t0 -= r_s3
             t0:32 := t0:32
             mem32[r_s0 + 8] = t0
             end
+        // @loc pacer.hydro:196
             t0 = mem32[r_s0 + 44]
             t1 = 0
             if t0 == t1 then
@@ -531,14 +729,17 @@ mwr_pacer_on_loss:
                 t0 = 0
             end
             mem64[stack + frame.l4] = t0
+        // @loc pacer.hydro:197
             t0 = mem32[r_s0 + 44]
             movi @t1, 4294967295
             if t0 <u t1 then
+        // @loc pacer.hydro:198
             t0 = mem32[r_s0 + 44]
             t0 += 1
             t0:32 := t0:32
             mem32[r_s0 + 44] = t0
             end
+        // @loc pacer.hydro:204
             t0 := r_s4
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s0 + 40]
@@ -548,6 +749,7 @@ mwr_pacer_on_loss:
             t0:32 := t0:32
             t0 = sext32(t0)
             mem64[stack + frame.l5] = t0
+        // @loc pacer.hydro:205
             t0 = mem64[stack + frame.l4]
             if t0 ~= 0 then
                 goto .L3
@@ -557,13 +759,18 @@ mwr_pacer_on_loss:
                 goto .L2
             end
             .L3:
+        // @loc pacer.hydro:206
             t0 = mem64[stack + frame.l2]
             mem32[r_s0 + 40] = t0
+        // @loc pacer.hydro:207
             t0 = mem32[r_s0 + 16]
             r_s2 := t0
+        // @loc pacer.hydro:208
             if r_s2 == 0 then
+        // @loc pacer.hydro:209
             r_s2 = 50000
             end
+        // @loc pacer.hydro:211
             t0 = mem32[r_s0 + 28]
             t0 *= r_s2
             movi @t1, 1000000
@@ -580,18 +787,24 @@ mwr_pacer_on_loss:
                 end
             end
             r_s1 := t0
+        // @loc pacer.hydro:212
             t0 = 4800
             if r_s1 <u t0 then
+        // @loc pacer.hydro:213
             t0 = 4800
             r_s1 := t0
             end
+        // @loc pacer.hydro:215
             movi @t0, 1073741823
             if r_s1 >u t0 then
+        // @loc pacer.hydro:216
             movi @r_s1, 1073741823
             end
+        // @loc pacer.hydro:218
             t0 := r_s1
             t0:32 := t0:32
             mem32[r_s0 + 4] = t0
+        // @loc pacer.hydro:219
             t0 = mem32[r_s0 + 4]
             mem32[r_s0] = t0
             .L2:
@@ -600,15 +813,19 @@ mwr_pacer_on_loss:
         ret
     end
 
+// @hydro-local mwr_pacer_rto_us st const*MwrCongestionState pacer.hydro 223 1 1 0 8 7
+// @hydro-local mwr_pacer_rto_us rto u64 pacer.hydro 224 1 0 0 8 6
+// @loc pacer.hydro:223
 align 4
 mwr_pacer_rto_us:
     do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
+        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1
         frame save abi.s0, abi.s1, locals(e0: u64), align 16
             r_s1 := a0
+        // @loc pacer.hydro:224
             t0 = mem32[r_s1 + 20]
             mem64[stack + frame.e0] = t0
             t0 = mem32[r_s1 + 24]
@@ -617,15 +834,20 @@ mwr_pacer_rto_us:
             t0 = mem64[stack + frame.e0]
             t0 += t1
             r_s0 := t0
+        // @loc pacer.hydro:225
             movi @t0, 200000
             if r_s0 <u t0 then
+        // @loc pacer.hydro:226
             movi @t0, 200000
             r_s0 := t0
             end
+        // @loc pacer.hydro:228
             movi @t0, 2147483647
             if r_s0 >u t0 then
+        // @loc pacer.hydro:229
             movi @r_s0, 2147483647
             end
+        // @loc pacer.hydro:231
             t0 := r_s0
             t0:32 := t0:32
             r0 := t0
